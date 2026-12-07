@@ -1,0 +1,8 @@
+[
+  { "id": "p1", "name": "Auriculares inalámbricos con cancelación de ruido", "category": "tecnologia", "price": 49, "currency": "USD", "description": "30 horas de batería y estuche de carga.", "images": [], "active": true, "available": true, "createdAt": 6 },
+  { "id": "p2", "name": "Lámpara de escritorio LED", "category": "hogar", "price": 28, "currency": "USD", "description": "Luz regulable en tres tonos, base de metal y carga inalámbrica integrada.", "images": [], "active": true, "available": true, "createdAt": 5 },
+  { "id": "p3", "name": "Set de organizadores de cocina", "category": "hogar", "price": 22, "currency": "USD", "description": "Ocho piezas apilables en acero inoxidable.", "images": [], "active": true, "available": true, "createdAt": 4 },
+  { "id": "p4", "name": "Smartwatch deportivo", "category": "deportes", "price": 59, "currency": "USD", "description": "GPS, monitor cardíaco y resistencia al agua hasta 50 metros.", "images": [], "active": true, "available": true, "createdAt": 3 },
+  { "id": "p5", "name": "Taladro inalámbrico 20V", "category": "herramientas", "price": 65, "currency": "USD", "description": "Dos baterías, maletín y 30 accesorios incluidos.", "images": [], "active": true, "available": true, "createdAt": 2 },
+  { "id": "p6", "name": "Set de cuidado facial", "category": "belleza", "price": 34, "currency": "USD", "description": "Rodillo, gua sha y limpiador sónico en estuche de regalo.", "images": [], "active": true, "available": true, "createdAt": 1 }
+]
