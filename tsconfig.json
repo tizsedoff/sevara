@@ -9,7 +9,9 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
+    "allowJs": true,
+    "checkJs": false,
     "esModuleInterop": true
   },
-  "include": ["src"]
+  "include": ["src", "shared"]
 }

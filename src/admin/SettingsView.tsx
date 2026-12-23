@@ -1,0 +1,42 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api } from '../data';
+import Icon from '../components/Icon';
+import { asset, prepareImage } from '../lib/image';
+import { toast } from '../store/shop';
+import type { Panel, Settings } from '../types';
+import { run } from './store';
+
+export default function SettingsView({ d }: { d: Panel }) {
+  const [f, setF] = useState<Settings>(d.settings), [busy, setBusy] = useState(false), [pw, setPw] = useState({ current: '', next: '' });
+  const logo = useRef<HTMLInputElement>(null);
+  useEffect(() => setF(d.settings), [d]);
+  const put = (x: Partial<Settings>) => setF((o) => ({ ...o, ...x }));
+  const sucio = JSON.stringify(f) !== JSON.stringify(d.settings);
+  const save = async (e?: FormEvent) => { e?.preventDefault(); setBusy(true); await run(() => api.saveSettings(f), 'Ajustes guardados', true); setBusy(false); };
+  const inp = (k: 'storeName' | 'whatsapp' | 'email' | 'instagram' | 'notice' | 'heroTitle' | 'heroText', label: string, x: object = {}, hint = '') => <label htmlFor={'s-' + k}>{label}<input id={'s-' + k} value={f[k]} onChange={(e) => put({ [k]: e.target.value })} {...x} />{hint && <small>{hint}</small>}</label>;
+  return (
+    <form className="setts" onSubmit={save}>
+      <header className="page-h"><h1>Ajustes</h1><div className="acts">{sucio && <button type="button" className="b" onClick={() => setF(d.settings)}>Descartar</button>}<button className="b dark" disabled={!sucio || busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button></div></header>
+      <div className="g">
+        <fieldset className="box s6"><legend>Contacto</legend>
+          {inp('whatsapp', 'WhatsApp', { inputMode: 'tel', placeholder: '5493515550123' }, 'Con código de país y área, sin espacios. Los pedidos te llegan acá.')}
+          {inp('instagram', 'Instagram', { placeholder: 'sevara' })}{inp('email', 'Email', { type: 'email' })}</fieldset>
+        <fieldset className="box s6"><legend>Tienda</legend>
+          {inp('storeName', 'Nombre', { required: true })}
+          <label htmlFor="s-cur">Moneda de los precios<select id="s-cur" value={f.currency} onChange={(e) => put({ currency: e.target.value as Settings['currency'] })}><option value="USD">Dólares (US$)</option><option value="ARS">Pesos ($)</option></select></label>
+          <div className="lg"><span>Logo</span><div>{f.logo ? <img src={asset(f.logo)} alt="Logo actual" /> : <p className="mut">Se usa el isotipo de SEVARA.</p>}<button type="button" className="b" onClick={() => logo.current?.click()}>{f.logo ? 'Cambiar' : 'Subir otro logo'}</button>{f.logo && <button type="button" className="b" onClick={() => put({ logo: '' })}>Quitar</button>}</div>
+            <input ref={logo} id="s-logo" type="file" accept="image/png,image/webp,image/jpeg" hidden onChange={async (e) => { const x = e.target.files?.[0]; if (x) try { put({ logo: await api.upload(await prepareImage(x, 600)) }); } catch (err) { toast((err as Error).message); } }} /></div></fieldset>
+        <fieldset className="box s12"><legend>Portada</legend>
+          <div className="f2">{inp('heroTitle', 'Título', { maxLength: 60 })}{inp('heroText', 'Texto', { maxLength: 200 })}</div>
+          {inp('notice', 'Aviso arriba de todo (opcional)', { maxLength: 140, placeholder: 'Envío gratis en Córdoba capital' })}</fieldset>
+        <fieldset className="box s8"><legend>Preguntas frecuentes</legend>
+          {f.faq.map((q, i) => <div className="qa" key={i}><div><input id={'fq' + i} aria-label="Pregunta" value={q.q} onChange={(e) => put({ faq: f.faq.map((x, k) => (k === i ? { ...x, q: e.target.value } : x)) })} placeholder="Pregunta" /><textarea id={'fa' + i} aria-label="Respuesta" rows={2} value={q.a} onChange={(e) => put({ faq: f.faq.map((x, k) => (k === i ? { ...x, a: e.target.value } : x)) })} placeholder="Respuesta" /></div><button type="button" className="ico" onClick={() => put({ faq: f.faq.filter((_, k) => k !== i) })} aria-label="Quitar pregunta"><Icon name="close" size={20} /></button></div>)}
+          <button type="button" className="b" onClick={() => put({ faq: [...f.faq, { q: '', a: '' }] })}><Icon name="plus" size={18} />Agregar pregunta</button></fieldset>
+        <fieldset className="box s4"><legend>Contraseña del panel</legend>
+          <label htmlFor="s-pw1">Actual<input id="s-pw1" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+          <label htmlFor="s-pw2">Nueva, 8 caracteres o más<input id="s-pw2" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+          <button type="button" className="b" disabled={!pw.current || pw.next.length < 8} onClick={async () => { if (await run(() => api.password(pw.current, pw.next), 'Contraseña cambiada')) setPw({ current: '', next: '' }); }}>Cambiar contraseña</button></fieldset>
+      </div>
+    </form>
+  );
+}

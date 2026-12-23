@@ -1,44 +1,18 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { href, useRoute } from '../store/router';
+import { count, show, useShop } from '../store/shop';
 import Logo from './Logo';
-import { useSite } from '../site';
-import { contactLink } from '../types';
 
 export default function Header() {
-  const { settings } = useSite();
-  const [solid, setSolid] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const link = contactLink(settings, 'Hola, quiero hacer una consulta.');
-
-  useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement.scrollHeight - innerHeight;
-      setSolid(scrollY > 30);
-      setProgress(h > 0 ? scrollY / h : 0);
-    };
-    onScroll();
-    addEventListener('scroll', onScroll, { passive: true });
-    return () => removeEventListener('scroll', onScroll);
-  }, []);
-
+  const { site, cart } = useShop(), { page } = useRoute(), n = count(cart), s = site!.settings;
+  const buscar = () => setTimeout(() => document.getElementById('q')?.focus(), 80);
   return (
-    <div className={'hd' + (solid ? ' solid' : '')}>
-      {settings.notice && <div className="notice"><span>{settings.notice}</span></div>}
-      <header>
-        <div className="wrap hd-in">
-          <Link to="/" className="brand" aria-label={settings.storeName + ' - inicio'}>
-            <Logo />
-            <span className="brand-t">
-              <b>{settings.storeName}</b>
-              <small>GLOBAL GROUP</small>
-            </span>
-          </Link>
-          {link && (
-            <a className="btn sm ghost" href={link} target="_blank" rel="noreferrer">Escribinos</a>
-          )}
-        </div>
-      </header>
-      <div className="bar" style={{ width: progress * 100 + '%' }} />
-    </div>
+    <header className={'top' + (page ? '' : ' fix')}>
+      <a href={href()} aria-label={s.storeName + ', inicio'}><Logo s={s} /></a>
+      <nav aria-label="Principal">
+        <a href={href('catalogo')} aria-current={page === 'catalogo' ? 'page' : undefined}>Catálogo</a>
+        <a href={href('catalogo')} onClick={buscar} className="no-s">Buscar</a>
+        <button onClick={() => show('cart')}>Pedido{n > 0 && <b key={n}>{n}</b>}</button>
+      </nav>
+    </header>
   );
 }

@@ -1,19 +1,6 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { createRoot } from 'react-dom/client';
 import App from './App';
-import { SiteProvider } from './site';
-import ErrorBoundary from './ErrorBoundary';
-import './styles.css';
+import './styles/base.css';
+import './styles/shop.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <ErrorBoundary>
-        <SiteProvider>
-          <App />
-        </SiteProvider>
-      </ErrorBoundary>
-    </BrowserRouter>
-  </React.StrictMode>
-);
+createRoot(document.getElementById('root')!).render(<App />);

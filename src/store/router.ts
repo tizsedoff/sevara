@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
+import { DEMO } from '../data';
+import { reduced } from '../lib/hooks';
+
+/*
+ * Rutas de dos niveles: seccion + detalle.
+ *   /                      inicio
+ *   /catalogo/hogar        categoría
+ *   /producto/lampara      ficha
+ *   /admin/pedidos         panel
+ * En la vista previa la misma ruta va en el hash (#producto-lampara).
+ */
+export interface Route { page: '' | 'catalogo' | 'producto' | 'admin'; id: string }
+const PAGES = ['catalogo', 'producto', 'admin'];
+
+function read(): Route {
+  const raw = DEMO ? location.hash.slice(1) : location.pathname.replace(/^\/|\/$/g, '');
+  const i = raw.indexOf(DEMO ? '-' : '/');
+  const page = i < 0 ? raw : raw.slice(0, i);
+  return PAGES.includes(page) ? { page: page as Route['page'], id: i < 0 ? '' : decodeURIComponent(raw.slice(i + 1)) } : { page: '', id: '' };
+}
+export const href = (page: Route['page'] = '', id = '') =>
+  DEMO ? '#' + (page ? page + (id ? '-' + encodeURIComponent(id) : '') : 'inicio') : '/' + page + (id ? '/' + encodeURIComponent(id) : '');
+
+let route = read();
+const subs = new Set<() => void>();
+const positions = new Map<string, number>();
+const here = () => route.page + '/' + route.id;
+let pending = '';
+
+function apply(restore: boolean) {
+  const from = here();
+  const next = read();
+  if (next.page === route.page && next.id === route.id) return;
+  if (!restore) positions.set(from, scrollY);
+  const change = () => {
+    flushSync(() => { route = next; subs.forEach((f) => f()); });
+    const stay = route.page === 'admin' || (route.page === 'catalogo' && from.startsWith('catalogo/'));
+    if (!stay) scrollTo(0, restore ? positions.get(here()) || 0 : 0);
+  };
+  const mismaEscena = from[0] !== 'c' && from[0] !== 'a' && next.page !== 'catalogo'; // entre la línea y la ficha se mueve la cámara, sin fundido
+  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
+  if (doc.startViewTransition && !reduced() && next.page !== 'admin' && !mismaEscena && document.visibilityState === 'visible') doc.startViewTransition(change);
+  else change();
+}
+history.scrollRestoration = 'manual';
+addEventListener('popstate', () => { const h = location.href; apply(h !== pending); pending = ''; });
+
+export function go(to: string) {
+  if (DEMO) { pending = new URL(to, location.href).href; if (location.href !== pending) { location.hash = to; } return; }
+  history.pushState(null, '', to);
+  apply(false);
+}
+/** Los enlaces internos se resuelven acá; los demás siguen su camino normal. */
+addEventListener('click', (e) => {
+  const a = (e.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
+  const h = a.getAttribute('href')!;
+  if (h.startsWith(DEMO ? '#' : '/') && !h.startsWith('//')) { e.preventDefault(); go(h); }
+});
+export const useRoute = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => route);

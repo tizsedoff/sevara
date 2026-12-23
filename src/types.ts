@@ -1,56 +1,57 @@
-export interface Category {
-  id: string;
-  name: string;
-}
-
+export interface Category { id: string; name: string; position: number; subs: string[] }
+export interface Swatch { name: string; hex: string }
 export interface Product {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  currency: string;
-  description: string;
-  images: string[];
-  active: boolean;
-  available: boolean;
-  createdAt: number;
+  id: string; sku: string; name: string; category: string; sub: string;
+  price: number; oldPrice: number; cost?: number; stock: number;
+  description: string; specs: [string, string][]; colors: Swatch[];
+  images: string[]; model: string; featured: boolean; active: boolean; createdAt: number;
 }
-
 export interface Settings {
-  storeName: string;
-  whatsapp: string;
-  email: string;
-  instagram: string;
-  notice: string;
-  currency: string;
-  heroTitle: string;
-  heroAccent: string;
-  heroText: string;
+  storeName: string; logo: string; whatsapp: string; email: string; instagram: string; notice: string;
+  currency: 'USD' | 'ARS'; heroTitle: string; heroText: string; faq: { q: string; a: string }[];
 }
+export type Status = 'nuevo' | 'confirmado' | 'enviado' | 'entregado' | 'cancelado';
+export interface OrderItem { id: string; sku: string; name: string; color: string; qty: number; price: number; cost: number }
+export interface Order {
+  id: string; number: number; createdAt: number; status: Status; name: string; phone: string; city: string;
+  note: string; items: OrderItem[]; total: number; adminNote: string;
+}
+export interface Inquiry { id: string; createdAt: number; name: string; contact: string; text: string; read: boolean }
+export interface Site { settings: Settings; categories: Category[]; products: Product[] }
+export interface Panel extends Site { orders: Order[]; inquiries: Inquiry[] }
+export interface Punto { day: string; ventas: number; pedidos: number; visitas: number }
+export type KpiKey = 'ventas' | 'ganancia' | 'pedidos' | 'ticket' | 'visitas' | 'conversion';
+export interface Metrics {
+  days: number; desde: string; hasta: string;
+  kpi: Record<KpiKey, { v: number; prev: number }>;
+  serie: (Punto & { prev: Punto })[];
+  embudo: [string, number][];
+  categorias: { id: string; name: string; ventas: number }[];
+  top: { id: string; name: string; unidades: number; ventas: number; ganancia: number; vistas: number }[];
+  mirados: { id: string; vistas: number; unidades: number }[];
+  busquedas: { q: string; n: number; vacias: number }[];
+  momentos: number[][]; estados: Partial<Record<Status, number>>;
+  ciudades: { name: string; n: number }[]; stockBajo: string[];
+}
+export interface NewOrder { name: string; phone: string; city: string; note: string; items: { id: string; qty: number; color: string }[] }
 
-export const DEFAULT_SETTINGS: Settings = {
-  storeName: 'SEVARA',
-  whatsapp: '',
-  email: '',
-  instagram: '',
-  notice: '',
-  currency: 'USD',
-  heroTitle: 'Calidad global,',
-  heroAccent: 'directo a tu puerta.',
-  heroText: 'Productos seleccionados con cuidado. Elegí lo que te guste y consultanos por WhatsApp.',
-};
-
-export const money = (p: Pick<Product, 'price' | 'currency'>) =>
-  p.price > 0
-    ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: p.currency || 'USD', maximumFractionDigits: 2 }).format(p.price)
-    : 'Consultar precio';
-
-/** Enlace de contacto: WhatsApp si está cargado, si no email, si no nada. */
-export const contactLink = (s: Settings, text: string): string | null => {
-  const n = s.whatsapp.replace(/\D/g, '');
-  if (n) return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
-  if (s.email) return `mailto:${s.email}?subject=${encodeURIComponent('Consulta')}&body=${encodeURIComponent(text)}`;
-  return null;
-};
-
-export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export interface Api {
+  site(): Promise<Site>;
+  order(b: NewOrder): Promise<{ number: number; total: number }>;
+  inquiry(b: { name: string; contact: string; text: string }): Promise<unknown>;
+  track(type: string, ref?: string): void;
+  login(password: string): Promise<void>;
+  logout(): void;
+  logged(): boolean;
+  panel(): Promise<Panel>;
+  metrics(days: number): Promise<Metrics>;
+  saveProduct(p: Partial<Product>, id?: string): Promise<Product>;
+  removeProduct(id: string): Promise<unknown>;
+  saveCategories(c: Partial<Category>[]): Promise<Category[]>;
+  updateOrder(id: string, b: { status?: Status; adminNote?: string }): Promise<Order>;
+  readInquiry(id: string, read: boolean): Promise<Inquiry>;
+  saveSettings(s: Settings): Promise<Settings>;
+  password(current: string, next: string): Promise<unknown>;
+  upload(dataUrl: string): Promise<string>;
+  samples(): Promise<unknown>;
+}

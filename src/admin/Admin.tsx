@@ -1,0 +1,80 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { DEMO } from '../data';
+import Icon, { type IconName } from '../components/Icon';
+import Logo from '../components/Logo';
+import { useDialog } from '../lib/hooks';
+import { href, useRoute } from '../store/router';
+import { useShop } from '../store/shop';
+import Categories from './Categories';
+import Inquiries from './Inquiries';
+import Orders from './Orders';
+import Overview from './Overview';
+import Products from './Products';
+import SettingsView from './SettingsView';
+import { enter, leave, refresh, usePanel, useQuestion } from './store';
+import '../styles/admin.css';
+
+const SECCIONES: [string, string, IconName][] = [
+  ['', 'Resumen', 'chart'], ['pedidos', 'Pedidos', 'bag'], ['productos', 'Productos', 'tag'],
+  ['categorias', 'Categorías', 'layers'], ['consultas', 'Consultas', 'chat'], ['ajustes', 'Ajustes', 'gear'],
+];
+
+function Login() {
+  const { settings } = useShop().site!;
+  const [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const go = async (e: FormEvent) => { e.preventDefault(); setBusy(true); setErr(''); try { await enter(pw); } catch (x) { setErr((x as Error).message); } setBusy(false); };
+  return (
+    <main className="login">
+      <form onSubmit={go}>
+        <a href={href()} aria-label="Volver a la tienda"><Logo s={settings} /></a>
+        <h1>Administrá tu tienda</h1>
+        <label htmlFor="clave">Contraseña<input id="clave" type="password" autoComplete="current-password" required autoFocus value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="btn gold" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+        {DEMO && <button type="button" className="more" onClick={() => enter('sevara')}>Entrar a la vista previa sin contraseña</button>}
+      </form>
+    </main>
+  );
+}
+
+function Confirm() {
+  const q = useQuestion();
+  const ref = useDialog(!!q, () => q?.done(false));
+  if (!q) return null;
+  return (
+    <div className="modal"><button className="veil" onClick={() => q.done(false)} aria-label="Cancelar" tabIndex={-1} />
+      <div role="alertdialog" aria-modal="true" aria-labelledby="q-t" ref={ref} tabIndex={-1}><h2 id="q-t">{q.title}</h2>{q.text && <p>{q.text}</p>}<div><button className="b" onClick={() => q.done(false)} data-autofocus>Cancelar</button><button className="b danger" onClick={() => q.done(true)}>{q.yes}</button></div></div>
+    </div>
+  );
+}
+
+export default function Admin() {
+  const { logged, data, error } = usePanel();
+  const { site } = useShop();
+  const { id } = useRoute();
+  const [sec, det = ''] = [id.split('_')[0], id.split('_')[1]];
+  useEffect(() => { if (logged && !data) refresh(); }, [logged]);
+  useEffect(() => { document.documentElement.classList.toggle('panel', logged); scrollTo(0, 0); return () => document.documentElement.classList.remove('panel'); }, [logged, sec]);
+  if (!logged) return <Login />;
+  const nuevos = data?.orders.filter((o) => o.status === 'nuevo').length || 0, sinLeer = data?.inquiries.filter((c) => !c.read).length || 0;
+  const badge: Record<string, number> = { pedidos: nuevos, consultas: sinLeer };
+  return (
+    <div className="adm">
+      <aside>
+        <a className="adm-logo" href={href()} title="Ver la tienda"><Logo s={site!.settings} /></a>
+        <nav aria-label="Panel">
+          {SECCIONES.map(([k, t, i]) => <a key={k} href={href('admin', k)} aria-current={sec === k ? 'page' : undefined} className={'n-' + (k || 'resumen')}><Icon name={i} /><span>{t}</span>{badge[k] > 0 && <b>{badge[k]}</b>}</a>)}
+        </nav>
+        <div className="adm-out"><a href={href()}><Icon name="eye" size={20} /><span>Ver la tienda</span></a><button onClick={leave}><Icon name="out" size={20} /><span>Salir</span></button></div>
+      </aside>
+      <main>
+        {DEMO && <p className="demo">Vista previa: los productos son de ejemplo y lo que cambies queda guardado solo en este navegador.</p>}
+        {error ? <div className="box void"><h2>No se pudieron cargar los datos</h2><p>{error}</p><button className="b" onClick={refresh}>Probar de nuevo</button></div>
+          : !data ? <div className="box void" role="status">Cargando…</div>
+          : sec === 'pedidos' ? <Orders d={data} open={det} /> : sec === 'productos' ? <Products d={data} open={det} /> : sec === 'categorias' ? <Categories d={data} />
+          : sec === 'consultas' ? <Inquiries d={data} /> : sec === 'ajustes' ? <SettingsView d={data} /> : <Overview d={data} />}
+      </main>
+      <Confirm />
+    </div>
+  );
+}

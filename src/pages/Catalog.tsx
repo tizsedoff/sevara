@@ -1,205 +1,67 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import ProductCard from '../components/ProductCard';
-import Reveal from '../components/Reveal';
-import { api } from '../api';
-import { useSite } from '../site';
-import { norm, type Product } from '../types';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import End from '../components/End';
+import Stand from '../components/Stand';
+import { money, norm, off } from '../lib/format';
+import { reduced } from '../lib/hooks';
+import { ordered } from '../lib/order';
+import { href, useRoute } from '../store/router';
+import { add, track, useShop } from '../store/shop';
+import type { Product } from '../types';
 
-const SORTS: Record<string, string> = {
-  nuevos: 'Más nuevos',
-  menor: 'Precio: menor a mayor',
-  mayor: 'Precio: mayor a menor',
-  az: 'Nombre A-Z',
-};
+const ORDEN = { tienda: 'Por categoría', menor: 'Menor precio', mayor: 'Mayor precio', nuevo: 'Lo más nuevo' };
+type Orden = keyof typeof ORDEN;
+let memo = { q: '', orden: 'tienda' as Orden, lista: false };
 
-const STEPS: [string, string][] = [
-  ['Elegí', 'Mirá el catálogo y encontrá lo que buscás.'],
-  ['Consultá', 'Escribinos por WhatsApp con un toque.'],
-  ['Recibilo', 'Coordinamos el pago y el envío a tu puerta.'],
-];
-
-const goCatalog = () => document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
-
-const ICONS = {
-  alert: <><circle cx="24" cy="24" r="20" /><path d="M24 14v13M24 33v1" /></>,
-  box: <><path d="M6 15 24 6l18 9v18L24 42 6 33V15Z" /><path d="M6 15l18 9 18-9M24 24v18" /></>,
-  search: <><circle cx="21" cy="21" r="13" /><path d="m31 31 11 11" /></>,
-};
-
-function State({ icon, title, text, children }: { icon: keyof typeof ICONS; title: string; text: string; children?: ReactNode }) {
+/** Un estante: el nombre a la izquierda y los productos en fila. Si no entran, se desliza. */
+function Shelf({ title, link, n, children }: { title: string; link?: string; n: number; children: ReactNode }) {
+  const t = useRef<HTMLDivElement>(null), [m, setM] = useState({ a: false, b: false });
+  useEffect(() => {
+    const e = t.current!, f = () => setM({ a: e.scrollLeft > 4, b: e.scrollLeft < e.scrollWidth - e.clientWidth - 4 });
+    f(); const ro = new ResizeObserver(f); ro.observe(e); e.addEventListener('scroll', f, { passive: true });
+    return () => { ro.disconnect(); e.removeEventListener('scroll', f); };
+  }, [n]);
+  const mv = (d: number) => t.current!.scrollBy({ left: d * t.current!.clientWidth * 0.8, behavior: reduced() ? 'auto' : 'smooth' });
   return (
-    <div className="state" role="status">
-      <svg viewBox="0 0 48 48" aria-hidden="true">{ICONS[icon]}</svg>
-      <h3>{title}</h3>
-      <p>{text}</p>
-      {children && <div className="acts">{children}</div>}
-    </div>
+    <section className="shelf">
+      <header><h2>{link ? <a href={link}>{title}</a> : title}</h2>{(m.a || m.b) && <span className="mv"><button onClick={() => mv(-1)} disabled={!m.a} aria-label={title + ', anteriores'}>←</button><button onClick={() => mv(1)} disabled={!m.b} aria-label={title + ', siguientes'}>→</button></span>}</header>
+      <div className="row" ref={t} tabIndex={0} aria-label={title}>{children}</div>
+    </section>
   );
 }
+const Fila = ({ p, sub }: { p: Product; sub: string }) => <li><a href={href('producto', p.id)}>{p.name}</a><span>{sub}</span><span>{p.stock ? p.stock + ' en stock' : 'Sin stock'}</span><b>{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</b><button disabled={!p.stock} onClick={() => add(p)}>Sumar</button></li>;
 
 export default function Catalog() {
-  const { categories, settings, ready } = useSite();
-  const [params, setParams] = useSearchParams();
-  const [items, setItems] = useState<Product[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const site = useShop().site!, { categories } = site, { id } = useRoute(), cat = categories.find((c) => c.id === id);
+  const [q, setQ] = useState(memo.q), [orden, setOrden] = useState(memo.orden), [lista, setLista] = useState(memo.lista);
+  memo = { q, orden, lista };
+  const nombre = Object.fromEntries(categories.map((c) => [c.id, c.name]));
+  const todos = useMemo(() => ordered(site), [site]);
+  const w = norm(q).split(/\s+/).filter(Boolean);
+  const list = todos.filter((p) => (!cat || p.category === cat.id) && w.every((x) => norm([p.name, p.sub, nombre[p.category], p.sku, p.description].join(' ')).includes(x)))
+    .sort((a, b) => (orden === 'menor' ? a.price - b.price : orden === 'mayor' ? b.price - a.price : orden === 'nuevo' ? b.createdAt - a.createdAt : 0));
+  useEffect(() => { const t = norm(q).trim(); if (t.length < 3) return; const k = setTimeout(() => track(list.length ? 'busqueda' : 'sin-resultado', t), 1200); return () => clearTimeout(k); }, [q]);
 
-  const cat = params.get('cat') || '';
-  const q = params.get('q') || '';
-  const sort = params.get('sort') && SORTS[params.get('sort')!] ? params.get('sort')! : 'nuevos';
-
-  const load = useCallback(() => {
-    setFailed(false);
-    setItems(null);
-    api.products().then(setItems).catch(() => setFailed(true));
-  }, []);
-  useEffect(load, [load]);
-
-  const update = (next: Record<string, string>) => {
-    const p = new URLSearchParams(params);
-    Object.entries(next).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)));
-    setParams(p, { replace: true });
-  };
-  const clear = () => setParams({}, { replace: true });
-  const pickCat = (id: string, scroll = false) => {
-    update({ cat: id });
-    if (scroll) setTimeout(goCatalog, 60);
-  };
-
-  const counts = useMemo(() => {
-    const m: Record<string, number> = {};
-    (items || []).forEach((p) => (m[p.category] = (m[p.category] || 0) + 1));
-    return m;
-  }, [items]);
-
-  const list = useMemo(() => {
-    const s = norm(q.trim());
-    const out = (items || []).filter(
-      (p) => (!cat || p.category === cat) && (!s || norm(p.name + ' ' + p.description).includes(s))
-    );
-    const price = (p: Product) => (p.price > 0 ? p.price : Number.POSITIVE_INFINITY);
-    if (sort === 'menor') out.sort((a, b) => price(a) - price(b));
-    else if (sort === 'mayor') out.sort((a, b) => (b.price || -1) - (a.price || -1));
-    else if (sort === 'az') out.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-    else out.sort((a, b) => b.createdAt - a.createdAt);
-    return out;
-  }, [items, cat, q, sort]);
-
-  const visibleCats = categories.filter((c) => counts[c.id]);
-  const catName = (id: string) => categories.find((c) => c.id === id)?.name;
-  const filtered = !!(cat || q);
-  const hasProducts = !!items && items.length > 0;
-  const marquee = categories.length ? [...categories, ...categories, ...categories, ...categories] : [];
-
+  const estantes = cat
+    ? [...cat.subs, ''].map((s) => ({ k: s || 'otros', title: s || (cat.subs.length ? 'Otros' : cat.name), link: undefined, l: list.filter((p) => (s ? p.sub === s : !cat.subs.includes(p.sub))) }))
+    : categories.map((c) => ({ k: c.id, title: c.name, link: href('catalogo', c.id), l: list.filter((p) => p.category === c.id) }));
+  const enEstantes = orden === 'tienda' && !w.length;
+  const pedir = () => { const d = document.getElementById('pedir') as HTMLDetailsElement; d.open = true; d.scrollIntoView({ behavior: 'smooth' }); };
+  if (!todos.length) return <><main className="cat"><h1 className="big none">Todavía no hay productos en el catálogo. <button onClick={pedir}>Contanos qué buscás</button>.</h1></main><End /></>;
   return (
     <>
-      <section className="hero">
-        <div className="wrap hero-in">
-          <div className="hero-txt">
-            {ready && (
-              <>
-                <h1 className="in" style={{ animationDelay: '.1s' }}>
-                  {settings.heroTitle}<br /><span className="shimmer">{settings.heroAccent}</span>
-                </h1>
-                <p className="lead in" style={{ animationDelay: '.25s' }}>{settings.heroText}</p>
-                <div className="acts in" style={{ animationDelay: '.4s' }}>
-                  <button className="btn shine" onClick={goCatalog}>Ver catálogo</button>
-                </div>
-                {visibleCats.length > 0 && (
-                  <div className="pills in" style={{ animationDelay: '.55s' }}>
-                    {visibleCats.map((c) => (
-                      <button key={c.id} className="pill-l" onClick={() => pickCat(c.id, true)}>{c.name}</button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+      <main className="cat">
+        <h1 className="vh">{cat ? cat.name : 'Catálogo'}</h1>
+        <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={cat ? `Buscar en ${cat.name.toLowerCase()}` : `Buscar en ${todos.length} productos`} aria-label="Buscar productos" autoComplete="off" enterKeyHint="search" />
+        <div className="cat-bar">
+          <nav aria-label="Categorías"><a href={href('catalogo')} aria-current={!cat ? 'page' : undefined}>Todo</a>{categories.map((c) => <a key={c.id} href={href('catalogo', c.id)} aria-current={cat?.id === c.id ? 'page' : undefined}>{c.name}</a>)}</nav>
+          <p><select id="orden" aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value as Orden)}>{Object.entries(ORDEN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><button onClick={() => setLista(!lista)}>{lista ? 'Con fotos' : 'En lista'}</button></p>
         </div>
-        <button className="cue" onClick={goCatalog} aria-label="Bajar al catálogo"><span /></button>
-      </section>
-
-      <section className="steps-s">
-        <div className="wrap steps">
-          {STEPS.map(([t, d], i) => (
-            <Reveal key={t} delay={i * 110} className="step">
-              <i>{i + 1}</i>
-              <div><h3>{t}</h3><p>{d}</p></div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {marquee.length > 0 && (
-        <div className="marquee" aria-hidden="true">
-          <div className="track">
-            {marquee.map((c, i) => <span key={i}>{c.name}<em>✦</em></span>)}
-          </div>
-        </div>
-      )}
-
-      <section className="catalog" id="catalogo">
-        <div className="wrap sec-head">
-          <h2>Catálogo</h2>
-          {hasProducts && (
-            <div className="count">
-              {list.length} {list.length === 1 ? 'producto' : 'productos'}
-              {filtered && <button className="link" onClick={clear}>Quitar filtros</button>}
-            </div>
-          )}
-        </div>
-
-        {hasProducts && (
-          <div className="toolbar">
-            <div className="wrap">
-              <div className="tools">
-                <label className="sbox">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-                  <input className="search" type="text" placeholder="Buscar producto" value={q} onChange={(e) => update({ q: e.target.value })} aria-label="Buscar producto" />
-                  {q && <button type="button" className="clear" onClick={() => update({ q: '' })} aria-label="Borrar búsqueda">✕</button>}
-                </label>
-                <select className="sort" value={sort} onChange={(e) => update({ sort: e.target.value === 'nuevos' ? '' : e.target.value })} aria-label="Ordenar">
-                  {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-              </div>
-              <div className="chips" role="tablist" aria-label="Categorías">
-                <button className={'chip' + (!cat ? ' on' : '')} onClick={() => pickCat('')}>Todos <b>{items!.length}</b></button>
-                {visibleCats.map((c) => (
-                  <button key={c.id} className={'chip' + (cat === c.id ? ' on' : '')} onClick={() => pickCat(c.id)}>{c.name} <b>{counts[c.id]}</b></button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="wrap">
-          {failed && (
-            <State icon="alert" title="No pudimos cargar el catálogo" text="Puede ser un problema de conexión. Probá de nuevo en unos segundos.">
-              <button className="btn sm" onClick={load}>Reintentar</button>
-            </State>
-          )}
-
-          {!items && !failed && (
-            <div className="pgrid" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skel" />)}</div>
-          )}
-
-          {items && items.length === 0 && (
-            <State icon="box" title="Estamos preparando el catálogo" text={`Muy pronto vas a ver acá los primeros productos de ${settings.storeName}.`} />
-          )}
-
-          {hasProducts && list.length === 0 && (
-            <State icon="search" title="Sin resultados" text="No encontramos productos con esa búsqueda. Probá con otras palabras o mirá todo el catálogo.">
-              <button className="btn sm" onClick={clear}>Ver todos los productos</button>
-            </State>
-          )}
-
-          <div className="pgrid">
-            {list.map((p, i) => (
-              <Reveal key={p.id} delay={(i % 4) * 70}><ProductCard p={p} category={catName(p.category)} /></Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+        {!list.length ? <p className="big none">{w.length ? `No tenemos “${q.trim()}”.` : 'Todavía no hay productos acá.'} <button onClick={() => setQ('')}>Ver todo</button> o <button onClick={pedir}>pedinos que lo busquemos</button>.</p>
+          : lista ? <ul className="idx">{list.map((p) => <Fila key={p.id} p={p} sub={cat ? p.sub : nombre[p.category]} />)}</ul>
+          : enEstantes ? estantes.filter((e) => e.l.length).map((e, k) => <Shelf key={e.k} title={e.title} link={e.link} n={e.l.length}>{e.l.map((p) => <Stand key={p.id} p={p} eager={k < 2} />)}</Shelf>)
+          : <div className="wall">{list.map((p) => <Stand key={p.id} p={p} />)}</div>}
+      </main>
+      <End />
     </>
   );
 }

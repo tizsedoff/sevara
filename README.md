@@ -1,50 +1,49 @@
-# SEVARA Global Group
+# SEVARA
 
-Catálogo de productos con panel de administración.
-React + TypeScript + Vite + Three.js (globo 3D) en el frontend. La API es de Express y corre en Vercel (carpeta `api/`) o en un servidor propio.
+La tienda es una sola línea dorada con la forma de la S del logo: todos los productos están parados encima, en orden. Tiene catálogo por estantes, pedidos por WhatsApp y panel con métricas.
+React + TypeScript + Vite + Three.js en el frontend. API de Express sobre Vercel. Base de datos y fotos en Supabase.
 
-## Publicar en Vercel con Supabase
+## Publicar
 
-1. En [supabase.com](https://supabase.com) creá un proyecto (plan gratis).
-2. Abrí **SQL Editor**, pegá el contenido de `supabase/schema.sql` y tocá **Run**. Crea las tablas, la carpeta de fotos y las categorías iniciales.
-3. En Supabase → **Project Settings → API** copiá la **Project URL** y la clave **service_role** (o "secret").
-4. En Vercel → tu proyecto → **Settings → Environment Variables** agregá:
-   - `SUPABASE_URL` = la Project URL
-   - `SUPABASE_SERVICE_ROLE_KEY` = la clave secreta
-   - (opcional) `ADMIN_PASSWORD`; si no, la clave inicial es `sevara`
-5. **Redeploy** y entrá a `/admin`. Cambiá la contraseña en **Ajustes** y cargá tu WhatsApp.
+1. **Supabase:** abrí *SQL Editor*, pegá `supabase/schema.sql` y tocá *Run*. Sirve tanto para una base nueva como para la que ya tenías: agrega lo que falta y no borra nada.
+2. **Vercel:** en *Settings → Environment Variables* tienen que estar
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY` (la clave secreta, nunca la pública)
+   - `ADMIN_PASSWORD` (obligatoria: sin ella no se puede entrar al panel; en tu computadora la clave es `sevara`)
+3. Volvé a desplegar, entrá a `/admin`, cambiá la contraseña y cargá tu WhatsApp en *Ajustes*.
 
-La clave secreta solo vive en el servidor (Vercel). Las tablas tienen RLS activado y sin políticas, así que nadie puede leerlas desde el navegador con la clave pública.
+Si la tienda está vacía, el panel ofrece cargar los 18 productos de ejemplo para arrancar.
 
-Sin Supabase, la web se ve con productos de ejemplo pero el panel no puede guardar cambios (te lo avisa).
-
-## Desarrollo local
+## En tu computadora
 
 ```bash
 npm install
-cp .env.example .env     # opcional
-npm run dev              # web en http://localhost:5173 · API en :3001
+npm run dev        # web en http://localhost:5173 y API en :3001
+npm run build      # versión final en dist/
+npm run build:demo # vista previa sin servidor, en dist-demo/
 ```
 
-En local los datos se guardan en `server/data/` y las fotos en `server/uploads/` (no se versionan).
+Sin Supabase configurado los datos se guardan en `server/data/` y las fotos en `server/uploads/`.
 
-## Panel de administración (`/admin`)
+## Cómo está armado
 
-- **Productos:** crear, editar, duplicar, eliminar, ocultar, marcar agotado, hasta 6 fotos (se reducen solas antes de subir).
-- **Categorías:** agregar, renombrar, ordenar y eliminar (si tiene productos, se mueven a otra).
-- **Ajustes:** nombre, WhatsApp, email, Instagram, **título y texto de la portada**, aviso superior y contraseña.
+| Carpeta | Qué tiene |
+| --- | --- |
+| `src/pages`, `src/components` | La tienda |
+| `src/admin` | El panel |
+| `src/three` | `line` (la S, la cámara y los productos) y `studio` (luces, materiales y carga de modelos) |
+| `src/data` | `http` habla con la API; `demo` usa las mismas reglas en el navegador |
+| `src/store` | Rutas, pedido y datos de la tienda |
+| `shared` | Reglas de negocio y cálculo de métricas, sin HTTP ni base de datos |
+| `server`, `api` | API de Express y función de Vercel |
+| `public/modelos`, `public/fotos` | Modelos 3D (.glb) y fotos de los productos de ejemplo |
 
-La contraseña inicial es `sevara`. Cambiala antes de difundir la web.
+## Cosas para saber
 
-## Estructura
-
-- `src/` — frontend (páginas, componentes, estilos)
-- `api/index.js` — función de Vercel que expone la API
-- `server/app.js` — rutas de la API · `server/store.js` — guardado (Supabase o archivos locales) · `server/index.js` — servidor local
-- `vercel.json` — rutas (la web de una sola página y `/api`)
-- `supabase/schema.sql` — tablas y carpeta de fotos
-
-## Importante
-
-- En Vercel NO se guardan archivos: productos, categorías y ajustes van a Supabase (tablas) y las fotos al Storage de Supabase.
-- Las sesiones del admin duran 12 horas.
+- El precio de cada pedido se toma siempre de la base, nunca del navegador.
+- El stock se descuenta al confirmar un pedido y vuelve si se cancela.
+- Las métricas arrancan en cero. El navegador con el que entrás al panel no suma visitas.
+- Las visitas son contadores por hora. No se guardan datos personales ni se usan cookies.
+- Las fotos con fondo transparente (PNG o WebP) se recortan solas y quedan paradas sobre la línea. Conviene usar siempre ese tipo de foto.
+- Un producto sin modelo `.glb` también entra en la línea: se ve su foto parada, como una figura.
+- En la línea entran hasta 24 productos. Si hay más, se muestran los destacados; el catálogo los tiene a todos.
