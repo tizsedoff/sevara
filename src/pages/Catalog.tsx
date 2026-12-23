@@ -36,6 +36,8 @@ export default function Catalog() {
   memo = { q, orden, lista };
   const nombre = Object.fromEntries(categories.map((c) => [c.id, c.name]));
   const todos = useMemo(() => ordered(site), [site]);
+  // el menú muestra solo categorías con productos; con una sola no hace falta
+  const conProductos = categories.filter((c) => c.id === id || todos.some((p) => p.category === c.id));
   const w = norm(q).split(/\s+/).filter(Boolean);
   const list = todos.filter((p) => (!cat || p.category === cat.id) && w.every((x) => norm([p.name, p.sub, nombre[p.category], p.sku, p.description].join(' ')).includes(x)))
     .sort((a, b) => (orden === 'menor' ? a.price - b.price : orden === 'mayor' ? b.price - a.price : orden === 'nuevo' ? b.createdAt - a.createdAt : 0));
@@ -53,7 +55,7 @@ export default function Catalog() {
         <h1 className="vh">{cat ? cat.name : 'Catálogo'}</h1>
         <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={cat ? `Buscar en ${cat.name.toLowerCase()}` : `Buscar en ${todos.length} productos`} aria-label="Buscar productos" autoComplete="off" enterKeyHint="search" />
         <div className="cat-bar">
-          <nav aria-label="Categorías"><a href={href('catalogo')} aria-current={!cat ? 'page' : undefined}>Todo</a>{categories.map((c) => <a key={c.id} href={href('catalogo', c.id)} aria-current={cat?.id === c.id ? 'page' : undefined}>{c.name}</a>)}</nav>
+          <nav aria-label="Categorías">{conProductos.length > 1 && <a href={href('catalogo')} aria-current={!cat ? 'page' : undefined}>Todo</a>}{conProductos.length > 1 && conProductos.map((c) => <a key={c.id} href={href('catalogo', c.id)} aria-current={cat?.id === c.id ? 'page' : undefined}>{c.name}</a>)}</nav>
           <p><select id="orden" aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value as Orden)}>{Object.entries(ORDEN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><button onClick={() => setLista(!lista)}>{lista ? 'Con fotos' : 'En lista'}</button></p>
         </div>
         {!list.length ? <p className="big none">{w.length ? `No tenemos “${q.trim()}”.` : 'Todavía no hay productos acá.'} <button onClick={() => setQ('')}>Ver todo</button> o <button onClick={pedir}>pedinos que lo busquemos</button>.</p>

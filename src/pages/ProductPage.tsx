@@ -3,7 +3,7 @@ import { Stepper } from '../components/Cart';
 import End from '../components/End';
 import { line } from '../components/Line';
 import Photo from '../components/Photo';
-import { money, off, wa } from '../lib/format';
+import { money, off, wa, junto } from '../lib/format';
 import { onLine, ordered } from '../lib/order';
 import { href, useRoute } from '../store/router';
 import { add, show, toast, track, useShop } from '../store/shop';
@@ -28,7 +28,7 @@ export default function ProductPage() {
       <main className={'item' + (k < 0 ? ' flat' : '')}>
         <div className="item-s">{k < 0 && <Photo src={p.images[0]} alt={p.name} eager />}{k >= 0 && p.model && <span className="spin"><button onClick={() => line.nudge(-0.09)} aria-label="Girar a la izquierda">←</button>Girá<button onClick={() => line.nudge(0.09)} aria-label="Girar a la derecha">→</button></span>}</div>
         <div className="item-i">
-          <h1>{p.name}</h1>
+          <h1>{junto(p.name)}</h1>
           <p className="price">{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</p>
           <p>{p.description}</p>
           {p.colors.length > 1 && <fieldset><legend className="vh">Color</legend>{p.colors.map((c, i) => <label key={c.name}><input type="radio" name="c" checked={i === color} onChange={() => setColor(i)} /><i style={{ background: c.hex }} />{c.name}</label>)}</fieldset>}

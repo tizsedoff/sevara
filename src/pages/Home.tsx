@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import End from '../components/End';
 import { line } from '../components/Line';
-import { money, off } from '../lib/format';
+import { money, off, junto } from '../lib/format';
 import { onLine } from '../lib/order';
 import { href } from '../store/router';
 import { add, useShop } from '../store/shop';
@@ -44,7 +44,7 @@ export default function Home() {
         {p && (
           <div className="near">
             <div key={p.id} className="cap" aria-live="polite">
-              <h2><a href={href('producto', p.id)}>{p.name}</a></h2>
+              <h2><a href={href('producto', p.id)}>{junto(p.name)}</a></h2>
               <p><span>{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</span>{p.stock ? <button className="act" onClick={() => add(p)}>Sumar al pedido</button> : <em>Sin stock</em>}<a className="lk" href={href('producto', p.id)}>Ver en detalle</a></p>
             </div>
             <div className="map">

@@ -83,22 +83,26 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
   const fog = (scene.fog = new THREE.Fog(0x000000, 100, 200));
   const key = new THREE.DirectionalLight(0xfff1dc, 1.2); key.position.set(-6, 10, 7); scene.add(key);
 
+  /** Con pocos productos la línea queda vacía de lejos: se muestran más grandes. */
+  const few = Math.min(1.9, Math.max(1, 12 / Math.max(1, N)));
   /* ---------- los productos ---------- */
   const items = stops.map((s, i) => {
     const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); g.visible = false; scene.add(g);
-    return { s, i, g, spin, low: null as THREE.Object3D | null, high: null as THREE.Object3D | null, asked: false, face: side(pos[i]), h: 1.5, born: 0 };
+    return { s, i, g, spin, low: null as THREE.Object3D | null, high: null as THREE.Object3D | null, asked: false, face: side(pos[i]), h: 1.5, far: few, born: 0 };
   });
   let dead = false, ready = false, color: { id: string; hex: string | null } = { id: '', hex: null };
   const put = (it: (typeof items)[0], m: THREE.Object3D) => {
-    const b = new THREE.Box3().setFromObject(m); it.h = b.max.y; it.g.add(contactShadow(m, 0.5)); it.low = m; it.spin.add(m); it.g.visible = true;
+    const b = new THREE.Box3().setFromObject(m); it.h = b.max.y; it.far = Math.min(few, Math.max(1, (W * 0.95) / Math.max(0.1, Math.min(b.max.x - b.min.x, b.max.z - b.min.z)))); it.g.add(contactShadow(m, 0.5)); it.low = m; it.spin.add(m); it.g.visible = true;
   };
   const full = async (it: (typeof items)[0]) => {
     if (it.asked || !it.s.model) return; it.asked = true;
     try { const m = await loadModel(it.s.model); if (dead) return; if (it.low) it.spin.remove(it.low); else { put(it, m); it.spin.remove(m); } it.high = m; it.spin.add(m); if (color.id === it.s.id) tint(m, it.s.model, color.hex); } catch { it.asked = false; }
   };
+  // las versiones livianas vienen todas en un archivo: conviene recién con varios modelos
+  const varios = stops.filter((x) => x.model).length > 5;
   (async () => {
     await Promise.all(items.map(async (it) => {
-      try { const m = it.s.model ? await loadLite(it.s.model) : it.s.photo ? await standee(it.s.photo) : null; if (dead) return; if (m) put(it, m); else if (it.s.model) await full(it); } catch { /* queda el lugar vacío */ }
+      try { const m = it.s.model ? (varios ? await loadLite(it.s.model) : null) : it.s.photo ? await standee(it.s.photo) : null; if (dead) return; if (m) put(it, m); else if (it.s.model) await full(it); } catch { /* queda el lugar vacío */ }
     }));
     if (!dead) { ready = true; on.ready(); }
   })();
@@ -164,7 +168,7 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
       const b = 1 - (1 - it.born) ** 3, hid = 1 - z * cl((ab - 2.1) / 0.5);
       // de cerca los vecinos se corren para dejarle aire al que se mira
       P(pos[it.i] + Math.sign(o) * Math.min(1, ab) * mix(tall ? 1.6 : 2, 2.8, near) * z, it.g.position);
-      const big = mix(1.14, mix(1, 0.86, cl(ab)), z) * (it.i === hover && z < 0.4 ? 1.22 : 1);
+      const big = mix(1.14 * it.far, mix(1, 0.86, cl(ab)), z) * (it.i === hover && z < 0.4 ? 1.22 : 1);
       const sc = Math.max(0.0001, b * hid * big), was = it.g.scale.x; it.g.scale.setScalar(it.i === hover || Math.abs(was - sc) < 0.3 ? damp(was, sc, 12, dt || 1) : sc);
       const mine = it.i === cur ? 1 : 0;
       // una foto siempre mira de frente; un modelo se muestra de tres cuartos y se puede girar

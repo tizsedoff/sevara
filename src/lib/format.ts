@@ -39,3 +39,6 @@ export const orderText = (o: Pick<Order, 'number' | 'items' | 'total' | 'name' |
   `Total: ${money(o.total)}`,
   ...(o.city ? [`Entrega en ${o.city}`] : []), ...(o.note ? [o.note] : []),
 ].join('\n');
+
+/** Une lo que va con guion (USB-C) para que no se corte en dos renglones. */
+export const junto = (s: string) => s.replace(/(\w)-(?=\w)/g, '$1\u2060-\u2060');

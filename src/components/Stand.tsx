@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import type { Product } from '../types';
-import { money, off } from '../lib/format';
+import { money, off, junto } from '../lib/format';
 import { href } from '../store/router';
 import { add } from '../store/shop';
 import Photo from './Photo';
@@ -12,7 +12,7 @@ export default function Stand({ p, eager }: { p: Product; eager?: boolean }) {
     <article className={'stand' + (p.stock ? '' : ' out')}>
       <a href={href('producto', p.id)} onClick={mark}>
         <span className="stand-p"><Photo src={p.images[0]} eager={eager} />{p.images[1] && <Photo src={p.images[1]} className="alt" />}</span>
-        <h3>{p.name}</h3>
+        <h3>{junto(p.name)}</h3>
       </a>
       <p><span>{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</span>{p.stock ? <button onClick={() => add(p)} aria-label={`Sumar ${p.name} al pedido`}>Sumar</button> : <em>Sin stock</em>}</p>
     </article>
