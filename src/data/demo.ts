@@ -49,4 +49,6 @@ export const demo: Api = {
   readInquiry: (id, r) => s.leerConsulta(id, r), saveSettings: (x) => s.guardarAjustes(x),
   password: async () => { throw new Error('En la vista previa la contraseña no se puede cambiar.'); },
   upload: async (d) => d, samples: () => s.cargarEjemplos(),
+  // los avisos necesitan un servidor: en la vista previa solo se muestra dónde se activan
+  alerts: async () => ({ clave: '', equipos: [] }), alertsOn: async () => {}, alertsOff: async () => {}, alertsTest: async () => {},
 };

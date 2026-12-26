@@ -54,4 +54,8 @@ export interface Api {
   password(current: string, next: string): Promise<unknown>;
   upload(dataUrl: string): Promise<string>;
   samples(): Promise<unknown>;
+  alerts(): Promise<{ clave: string; equipos: { nombre: string; alta: number; fin: string }[] }>;
+  alertsOn(sub: PushSubscriptionJSON, nombre: string): Promise<unknown>;
+  alertsOff(fin: string): Promise<unknown>;
+  alertsTest(fin: string): Promise<unknown>;
 }

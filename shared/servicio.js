@@ -15,7 +15,7 @@ const lista = (v, max) => (Array.isArray(v) ? v : []).slice(0, max);
 const archivo = (u) => /^(https:\/\/|\/uploads\/|fotos\/|modelos\/|data:image\/)/.test(u);
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
-export function crearServicio(db, { uid = () => crypto.randomUUID(), now = () => Date.now() } = {}) {
+export function crearServicio(db, { uid = () => crypto.randomUUID(), now = () => Date.now(), alPedir = null } = {}) {
   const ajustes = async () => {
     const { heroAccent, ...s } = await db.getSetting('site', {});
     // la versión anterior guardaba el título de la portada en dos partes
@@ -78,6 +78,8 @@ export function crearServicio(db, { uid = () => crypto.randomUUID(), now = () =>
         id: uid(), createdAt: now(), status: 'nuevo', name, phone, city: txt(b.city, 60), note: txt(b.note, 500),
         items, total: items.reduce((a, i) => a + i.price * i.qty, 0), adminNote: '',
       });
+      // el aviso al dueño nunca puede hacer fallar un pedido que ya quedó guardado
+      if (alPedir) await alPedir(o).catch((e) => console.error('Aviso de pedido:', e.message));
       return { number: o.number, total: o.total };
     },
 

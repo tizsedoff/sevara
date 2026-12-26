@@ -24,12 +24,12 @@ export default function Home() {
 
   // el scroll es el recorrido: primero baja a la línea, después camina y al final vuelve a alejarse
   useEffect(() => {
-    if (!N) { line.go({ zoom: 0, at: 0, item: false }); document.documentElement.dataset.ground = 'black'; return; }
+    if (!N) { line.go({ zoom: 0, at: 0 }); document.documentElement.dataset.ground = 'black'; return; }
     const f = () => {
       const p = scrollY / paso(), q = Math.max(0, Math.min(N - 1, p - 1)), k = Math.floor(q);
       const at = k + ease(cl((q - k - 0.22) / 0.56)); // se detiene un momento en cada producto
       const zoom = p < N + 0.1 ? cl((p - 0.06) / 0.8) : 1 - cl((p - N - 0.1) / 0.8);
-      line.go({ zoom, at, item: false });
+      line.go({ zoom, at });
       const lejos = p < 0.5 || p > N + 0.45;
       setI(lejos ? -1 : Math.round(at)); setFin(p > N / 2); setAbajo(p > N + 1.25);
       const b = piso.current?.getBoundingClientRect(), dorado = !!b && b.top < 40 && b.bottom > 40; // el encabezado está sobre el piso dorado

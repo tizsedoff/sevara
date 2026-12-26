@@ -39,4 +39,8 @@ export const http: Api = {
   password: (current, next) => req('/panel/clave', 'PUT', { current, next }),
   upload: async (dataUrl) => (await req<{ url: string }>('/panel/fotos', 'POST', { dataUrl })).url,
   samples: () => req('/panel/ejemplos', 'POST'),
+  alerts: () => req('/panel/avisos'),
+  alertsOn: (sub, nombre) => req('/panel/avisos', 'POST', { sub, nombre }),
+  alertsOff: (fin) => req('/panel/avisos/baja', 'POST', { fin }),
+  alertsTest: (fin) => req('/panel/avisos/prueba', 'POST', { fin }),
 };

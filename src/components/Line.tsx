@@ -7,12 +7,10 @@ import type { Category, Product } from '../types';
 
 type Scene = ReturnType<typeof createLine>;
 let scene: Scene | null = null;
-let goal: Goal = { zoom: 0, at: 0, item: false };
+let goal: Goal = { zoom: 0, at: 0 };
 /** Las páginas le dicen a la escena dónde pararse; la escena sigue viva entre una y otra. */
 export const line = {
-  go(g: Goal, from?: Goal) { goal = g; if (from) scene?.go(from, true); scene?.go(g); },
-  paint: (id: string, hex: string | null) => scene?.paint(id, hex),
-  nudge: (d: number) => scene?.nudge(d),
+  go(g: Goal) { goal = g; scene?.go(g); },
   salta: (id: string) => scene?.salta(id),
 };
 

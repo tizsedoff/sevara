@@ -16,7 +16,7 @@ const aislado = (): Plugin => ({
   },
   // y los modelos como texto, que es lo que ese marco deja leer a cualquier visitante
   closeBundle() {
-    for (const f of ['og.jpg', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'manifest.webmanifest', 'robots.txt']) fs.rmSync('dist-demo/' + f, { force: true });
+    for (const f of ['og.jpg', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'insignia.png', 'manifest.webmanifest', 'panel.webmanifest', 'robots.txt', 'sw.js']) fs.rmSync('dist-demo/' + f, { force: true });
     const dir = 'dist-demo/modelos/';
     if (!fs.existsSync(dir)) return;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glb'))) {

@@ -2,8 +2,9 @@ import express from 'express';
 import crypto from 'crypto';
 import { store, StorageError, usingSupabase } from './store.js';
 import { crearServicio, DatoInvalido } from '../shared/servicio.js';
+import * as avisos from './avisos.js';
 
-const tienda = crearServicio(store, { uid: () => crypto.randomUUID() });
+const tienda = crearServicio(store, { uid: () => crypto.randomUUID(), alPedir: avisos.pedidoNuevo });
 const SESSION_MS = 12 * 60 * 60 * 1000;
 /** Clave inicial del panel. En Vercel no hay clave por defecto: sin ADMIN_PASSWORD no se entra. */
 const envPassword = () => {
@@ -84,6 +85,10 @@ panel.put('/pedidos/:id', ruta((q) => tienda.actualizarPedido(q.params.id, q.bod
 panel.put('/consultas/:id', ruta((q) => tienda.leerConsulta(q.params.id, q.body?.read)));
 panel.put('/ajustes', ruta((q) => tienda.guardarAjustes(q.body || {})));
 panel.post('/ejemplos', ruta(() => tienda.cargarEjemplos()));
+panel.get('/avisos', ruta(() => avisos.estado()));
+panel.post('/avisos', ruta((q) => avisos.alta(q.body)));
+panel.post('/avisos/baja', ruta((q) => avisos.baja([String(q.body?.fin || '')])));
+panel.post('/avisos/prueba', ruta((q) => avisos.probar(q.body?.fin)));
 panel.put('/clave', ruta(async (q) => {
   const { current, next } = q.body || {};
   if (!(await checkPassword(String(current || '')))) throw new DatoInvalido('La contraseña actual no es correcta.');

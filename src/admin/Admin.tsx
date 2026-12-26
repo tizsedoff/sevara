@@ -3,7 +3,7 @@ import { DEMO } from '../data';
 import Icon, { type IconName } from '../components/Icon';
 import Logo from '../components/Logo';
 import { useDialog } from '../lib/hooks';
-import { href, useRoute } from '../store/router';
+import { go, href, useRoute } from '../store/router';
 import { useShop } from '../store/shop';
 import Categories from './Categories';
 import Inquiries from './Inquiries';
@@ -55,6 +55,17 @@ export default function Admin() {
   const [sec, det = ''] = [id.split('_')[0], id.split('_')[1]];
   useEffect(() => { if (logged && !data) refresh(); }, [logged]);
   useEffect(() => { document.documentElement.classList.toggle('panel', logged); scrollTo(0, 0); return () => document.documentElement.classList.remove('panel'); }, [logged, sec]);
+  // al llegar un aviso con el panel abierto, los pedidos se actualizan solos (salvo que se esté editando algo)
+  useEffect(() => {
+    if (DEMO || !('serviceWorker' in navigator)) return;
+    const f = (e: MessageEvent) => { if (e.data?.tipo === 'abrir') go(new URL(e.data.url).pathname); if (e.data?.tipo === 'abrir' || !sec || sec === 'pedidos') refresh(); };
+    navigator.serviceWorker.addEventListener('message', f); return () => navigator.serviceWorker.removeEventListener('message', f);
+  }, [sec]);
+  // agregado a la pantalla de inicio desde acá, abre el panel y no la tienda
+  useEffect(() => {
+    const m = document.querySelector('link[rel="manifest"]'); if (!m) return;
+    const antes = m.getAttribute('href')!; m.setAttribute('href', '/panel.webmanifest'); return () => m.setAttribute('href', antes);
+  }, []);
   if (!logged) return <Login />;
   const nuevos = data?.orders.filter((o) => o.status === 'nuevo').length || 0, sinLeer = data?.inquiries.filter((c) => !c.read).length || 0;
   const badge: Record<string, number> = { pedidos: nuevos, consultas: sinLeer };

@@ -10,7 +10,7 @@ export default function Sumar({ p, qty = 1, color, className = 'act', children =
   useEffect(() => () => clearTimeout(t.current), []);
   const click = (e: MouseEvent<HTMLButtonElement>) => {
     if (!add(p, qty, color, false)) return;
-    line.salta(p.id); volar(e.currentTarget.closest('.stand')?.querySelector<HTMLElement>('.photo') || null);
+    line.salta(p.id); volar(e.currentTarget.closest('.stand, .ficha')?.querySelector<HTMLElement>('.photo') || null);
     setOk(true); clearTimeout(t.current); t.current = window.setTimeout(() => setOk(false), 1500); luego?.();
   };
   return <><button type="button" className={`${className} sum${ok ? ' ok' : ''}`} onClick={click} aria-label={label}><span>{children}</span><span aria-hidden="true">Sumado</span></button><span className="vh" role="status">{ok ? `${p.name}, sumado a tu pedido` : ''}</span></>;

@@ -42,6 +42,8 @@ Sin Supabase configurado los datos se guardan en `server/data/` y las fotos en `
 
 - El precio de cada pedido se toma siempre de la base, nunca del navegador.
 - El stock se descuenta al confirmar un pedido y vuelve si se cancela.
+- Avisos de pedidos: se activan con un botón en el panel, en cada equipo donde los quieras (Ajustes, Avisos de pedidos). Llegan aunque la web esté cerrada. En iPhone hay que agregar antes el panel a la pantalla de inicio (iOS 16.4 o más nuevo). Las claves se generan solas y quedan en la tabla `settings`; no hay nada que cargar en Vercel. Lo manda `server/avisos.js` y lo muestra `public/sw.js`.
+- "Ver en detalle" abre el catálogo de la categoría con ese producto arriba (`src/components/Ficha.tsx`). Cada producto tiene su propio enlace, `/producto/…`, para compartir.
 - Las métricas arrancan en cero. El navegador con el que entrás al panel no suma visitas.
 - Las visitas son contadores por hora. No se guardan datos personales ni se usan cookies.
 - Las fotos con fondo transparente (PNG o WebP) se recortan solas y quedan paradas sobre la línea. Conviene usar siempre ese tipo de foto.

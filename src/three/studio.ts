@@ -124,23 +124,6 @@ export async function standee(photo: string) {
   return g;
 }
 
-/** Qué materiales cambian con el color elegido. El primer color es el del modelo. */
-const TINT: Record<string, string[]> = {
-  auriculares: ['marfil', 'marfil satinado'], parlante: ['tela'], smartwatch: ['acero oscuro'],
-  valija: ['aluminio champagne'], lentes: ['carey'], botella: ['negro mate'],
-};
-export function tint(model: THREE.Object3D, src: string, hex: string | null) {
-  const names = TINT[src.replace(/^.*\/|\.glb.*$/g, '')];
-  if (!names) return;
-  model.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-    if (!m || !names.includes(m.name)) return;
-    m.userData.base ||= { c: m.color.clone(), metal: m.metalness, rough: m.roughness };
-    if (hex) { m.color.set(hex); if (hex === '#c9a13b') { m.metalness = 1; m.roughness = 0.32; } else { m.metalness = m.userData.base.metal; m.roughness = m.userData.base.rough; } }
-    else { m.color.copy(m.userData.base.c); m.metalness = m.userData.base.metal; m.roughness = m.userData.base.rough; }
-  });
-}
-
 let shadowTex: THREE.Texture | null = null;
 /** Sombra de apoyo: un degradado, sin mapas de sombra. */
 export function contactShadow(model: THREE.Object3D, strength = 0.5) {

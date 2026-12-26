@@ -7,7 +7,11 @@ import Sumar from './Sumar';
 
 /** Un producto parado sobre la línea. Es la única forma en que la tienda muestra productos. */
 export default function Stand({ p, eager }: { p: Product; eager?: boolean }) {
-  const mark = (e: MouseEvent) => { const i = e.currentTarget.querySelector<HTMLElement>('.photo'); if (i) i.style.viewTransitionName = 'foto'; };
+  const mark = (e: MouseEvent) => { 
+    // la foto tocada viaja hasta la ficha; si ya había una abierta, le cede el nombre
+    document.querySelectorAll<HTMLElement>('.photo').forEach((x) => { x.style.viewTransitionName = x.closest('.ficha') ? 'none' : ''; });
+    const i = e.currentTarget.querySelector<HTMLElement>('.photo'); if (i) i.style.viewTransitionName = 'foto';
+  };
   return (
     <article className={'stand' + (p.stock ? '' : ' out')} style={{ '--vt': 'p-' + p.id } as object}>
       <a href={href('producto', p.id)} onClick={mark}>

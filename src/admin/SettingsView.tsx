@@ -4,7 +4,27 @@ import Icon from '../components/Icon';
 import { asset, prepareImage } from '../lib/image';
 import { toast } from '../store/shop';
 import type { Panel, Settings } from '../types';
+import { activar, desactivar, probar, useAvisos, type Aviso } from './avisos';
 import { run } from './store';
+
+const TEXTO: Record<Aviso, string> = {
+  mirando: 'Mirando este equipo…',
+  si: 'Este equipo recibe una notificación por cada pedido, aunque tengas la web cerrada.',
+  no: 'Recibí una notificación en este equipo cada vez que entra un pedido, aunque tengas la web cerrada. Podés activarlo en varios equipos.',
+  instalar: 'En iPhone, primero agregá el panel a la pantalla de inicio: tocá Compartir, después Agregar a inicio, y abrilo desde ese ícono. Hace falta iOS 16.4 o más nuevo.',
+  bloqueado: 'Las notificaciones de esta web están bloqueadas en este navegador. Permitilas desde el candado de la barra de direcciones y volvé a cargar la página.',
+  nada: 'Este navegador no recibe notificaciones. Probá con Chrome, Edge o Firefox.',
+};
+function Avisos() {
+  const { estado, equipos, ocupado } = useAvisos();
+  return (
+    <fieldset className="box s12 avisos"><legend>Avisos de pedidos</legend>
+      <div><p>{TEXTO[estado]}</p>{equipos.length > 0 && <p className="mut">Con avisos: {equipos.map((e) => e.nombre).join(', ')}.</p>}</div>
+      <div className="acts">{estado === 'no' && <button type="button" className="b dark" disabled={ocupado} onClick={activar}>{ocupado ? 'Activando…' : 'Activar en este equipo'}</button>}
+        {estado === 'si' && <><button type="button" className="b" disabled={ocupado} onClick={probar}>Mandar una prueba</button><button type="button" className="b" disabled={ocupado} onClick={desactivar}>Desactivar</button></>}</div>
+    </fieldset>
+  );
+}
 
 export default function SettingsView({ d }: { d: Panel }) {
   const [f, setF] = useState<Settings>(d.settings), [busy, setBusy] = useState(false), [pw, setPw] = useState({ current: '', next: '' });
@@ -18,6 +38,7 @@ export default function SettingsView({ d }: { d: Panel }) {
     <form className="setts" onSubmit={save}>
       <header className="page-h"><h1>Ajustes</h1><div className="acts">{sucio && <button type="button" className="b" onClick={() => setF(d.settings)}>Descartar</button>}<button className="b dark" disabled={!sucio || busy}>{busy ? 'Guardando…' : 'Guardar cambios'}</button></div></header>
       <div className="g">
+        <Avisos />
         <fieldset className="box s6"><legend>Contacto</legend>
           {inp('whatsapp', 'WhatsApp', { inputMode: 'tel', placeholder: '5493515550123' }, 'Con código de país y área, sin espacios. Los pedidos te llegan acá.')}
           {inp('instagram', 'Instagram', { placeholder: 'sevara' })}{inp('email', 'Email', { type: 'email' })}</fieldset>

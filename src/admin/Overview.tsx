@@ -6,6 +6,7 @@ import { date, int, money, pct } from '../lib/format';
 import { href } from '../store/router';
 import type { KpiKey, Metrics, Panel } from '../types';
 import { Bars, Funnel, Moments, TimeChart, type Serie } from './Charts';
+import { activar, useAvisos } from './avisos';
 import { run } from './store';
 
 const KPIS: [KpiKey, string, (n: number) => string][] = [
@@ -31,11 +32,13 @@ function Pendientes({ d }: { d: Panel }) {
   const falta = (p: Panel['products'][0]) => [!p.price && 'precio', !p.stock && 'stock', !p.images.length && 'foto'].filter(Boolean) as string[];
   const lista = (x: string[]) => (x.length > 1 ? x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1] : x[0]);
   const ocultos = d.products.filter((p) => !p.active), listos = ocultos.filter((p) => !falta(p).length), faltan = ocultos.filter((p) => falta(p).length);
-  if (!d.products.length || (d.settings.whatsapp && !ocultos.length)) return null;
+  const { estado, ocupado } = useAvisos(), sinAviso = estado === 'no' || estado === 'instalar';
+  if (!d.products.length || (d.settings.whatsapp && !ocultos.length && !sinAviso)) return null;
   return (
     <section className="falta" aria-labelledby="h-falta">
       <h2 id="h-falta">{d.products.length === ocultos.length ? 'Para abrir la tienda' : 'Te queda pendiente'}</h2>
       <ul>
+        {sinAviso && <li><span><b>Recibir un aviso por cada pedido</b><small>Una notificación en este equipo, aunque tengas la web cerrada.</small></span>{estado === 'instalar' ? <a className="b dark" href={href('admin', 'ajustes')}>Ver cómo</a> : <button className="b dark" disabled={ocupado} onClick={activar}>{ocupado ? 'Activando…' : 'Activar'}</button>}</li>}
         {!d.settings.whatsapp && <li><span><b>Cargar tu WhatsApp</b><small>Sin número, los pedidos llegan al panel pero nadie te puede escribir desde la web.</small></span><a className="b dark" href={href('admin', 'ajustes')}>Cargarlo</a></li>}
         {faltan.slice(0, 6).map((p) => <li key={p.id}><span><b>{p.name}</b><small>Oculto: le falta {lista(falta(p))}.</small></span><a className="b" href={href('admin', 'productos_' + p.id)}>Completar</a></li>)}
         {listos.slice(0, 6).map((p) => <li key={p.id}><span><b>{p.name}</b><small>Tiene todo, pero sigue oculto.</small></span><a className="b" href={href('admin', 'productos_' + p.id)}>Revisar y mostrar</a></li>)}

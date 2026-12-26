@@ -39,10 +39,11 @@ function apply(restore: boolean) {
     const stay = route.page === 'admin' || (route.page === 'catalogo' && from.startsWith('catalogo/'));
     if (!stay) scrollTo(0, restore ? positions.get(here()) || 0 : 0);
   };
-  const mismaEscena = from[0] !== 'c' && from[0] !== 'a' && next.page !== 'catalogo'; // entre la línea y la ficha se mueve la cámara, sin fundido
-  if (next.page === 'admin' || mismaEscena) return change();
+  if (next.page === 'admin' || route.page === 'admin') return change();
   // entre la portada negra y el catálogo dorado, la línea se abre o se cierra; dentro del catálogo, los productos se acomodan
-  transicion(change, !route.page ? 'abre' : !next.page ? 'cierra' : next.page === route.page ? 'orden' : '');
+  // o la foto tocada viaja hasta la ficha
+  const negro = !route.page ? document.documentElement.dataset.ground === 'black' : !next.page && (restore ? positions.get('/') || 0 : 0) < innerHeight * 0.4;
+  transicion(change, !route.page ? (negro ? 'abre' : '') : !next.page ? (negro ? 'cierra' : '') : next.page === 'producto' ? 'foto' : next.page === route.page ? 'orden' : '');
 }
 function transicion(change: () => void, tipo: string) {
   const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }, raiz = document.documentElement;

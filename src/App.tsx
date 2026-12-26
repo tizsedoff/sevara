@@ -5,7 +5,6 @@ import Line from './components/Line';
 import { Mark } from './components/Logo';
 import Catalog from './pages/Catalog';
 import Home from './pages/Home';
-import ProductPage from './pages/ProductPage';
 import { terminar } from './lib/intro';
 import { onLine } from './lib/order';
 import { useRoute } from './store/router';
@@ -38,9 +37,9 @@ export default function App() {
     <Guard key={page === 'admin' ? 'admin' : 'tienda'}>
       {page === 'admin' ? <Suspense fallback={<Espera />}><Admin /></Suspense> : (
         <>
-          <Line items={items} cats={site.categories} shown={page !== 'catalogo'} />
+          <Line items={items} cats={site.categories} shown={!page} />
           <Header />
-          {page === 'catalogo' ? <Catalog /> : page === 'producto' ? <ProductPage /> : <Home />}
+          {page ? <Catalog /> : <Home />}
           <Cart />
         </>
       )}

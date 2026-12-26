@@ -41,7 +41,7 @@ export function track(type: string, ref = '') {
 
 export const show = (panel: State['panel']) => set({ panel });
 let timer = 0;
-export const toast = (t: string) => { clearTimeout(timer); set({ toast: t }); timer = window.setTimeout(() => set({ toast: '' }), 2600); };
+export const toast = (t: string) => { clearTimeout(timer); set({ toast: t }); timer = window.setTimeout(() => set({ toast: '' }), 2600 + Math.max(0, t.length - 30) * 45); };
 
 function save(next: Line[]) { try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* sigue en memoria */ } set({ cart: next }); }
 export function add(p: Product, qty = 1, color = p.colors[0]?.name || '', aviso = true) {
