@@ -14,12 +14,13 @@ import { reduced } from '../lib/hooks';
 export interface Route { page: '' | 'catalogo' | 'producto' | 'admin'; id: string }
 const PAGES = ['catalogo', 'producto', 'admin'];
 
-function read(): Route {
-  const raw = DEMO ? location.hash.slice(1) : location.pathname.replace(/^\/|\/$/g, '');
+function leer(ruta: string): Route {
+  const raw = DEMO ? ruta.replace(/^[^#]*#?/, '') : ruta.replace(/^\/|\/$/g, '');
   const i = raw.indexOf(DEMO ? '-' : '/');
   const page = i < 0 ? raw : raw.slice(0, i);
   return PAGES.includes(page) ? { page: page as Route['page'], id: i < 0 ? '' : decodeURIComponent(raw.slice(i + 1)) } : { page: '', id: '' };
 }
+const read = () => leer(DEMO ? location.hash : location.pathname);
 export const href = (page: Route['page'] = '', id = '') =>
   DEMO ? '#' + (page ? page + (id ? '-' + encodeURIComponent(id) : '') : 'inicio') : '/' + page + (id ? '/' + encodeURIComponent(id) : '');
 
@@ -57,6 +58,9 @@ history.scrollRestoration = 'manual';
 addEventListener('popstate', () => { const h = location.href; apply(h !== pending); pending = ''; });
 
 export function go(to: string) {
+  // el enlace de la página en la que ya se está lleva arriba de todo; de muy abajo, sin pasar por todo lo del medio
+  const r = leer(to);
+  if (r.page === route.page && r.id === route.id) { if (r.page !== 'admin') scrollTo({ top: 0, behavior: reduced() || scrollY > innerHeight * 2.5 ? 'auto' : 'smooth' }); return; }
   if (DEMO) { pending = new URL(to, location.href).href; if (location.href !== pending) { location.hash = to; } return; }
   history.pushState(null, '', to);
   apply(false);
