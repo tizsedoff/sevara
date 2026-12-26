@@ -26,6 +26,7 @@ const P = {
   out: 'M14 5H5v14h9M10 12h10M17 8.5l3.5 3.5L17 15.5',
   download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   star: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8L7 19l1.1-5.5L4 9.7 9.600 9 12 4Z',
+  luz: 'M12 3a9 9 0 1 0 0 18V3ZM12 3a9 9 0 0 1 0 18',
   alert: 'M12 4 2.5 20h19L12 4ZM12 10v5M12 17.500v.01',
 } as const;
 export type IconName = keyof typeof P;

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, DEMO } from '../data';
 import { wa } from '../lib/format';
 import { reduced, useVisto } from '../lib/hooks';
@@ -28,6 +28,20 @@ export function Pasos() {
   );
 }
 
+/** La marca, parada sobre la línea y reflejada, con una luz que sigue al puntero. */
+function Firma({ t }: { t: string }) {
+  const [ref, visto] = useVisto<HTMLDivElement>('0px 0px -12% 0px');
+  useEffect(() => {
+    const e = ref.current!; let x = 0, id = 0;
+    const medir = () => e.querySelectorAll('span').forEach((s) => s.style.setProperty('--l', s.offsetLeft - e.offsetLeft + 'px')); // cada letra sabe dónde cae la luz
+    medir(); document.fonts?.ready.then(medir); const ro = new ResizeObserver(medir); ro.observe(e); if (reduced()) return () => ro.disconnect();
+    const f = (v: PointerEvent) => { x = v.clientX; id ||= requestAnimationFrame(() => { id = 0; e.style.setProperty('--x', x - e.getBoundingClientRect().left + 'px'); }); };
+    const pie = e.closest('footer')!; pie.addEventListener('pointermove', f); return () => { ro.disconnect(); pie.removeEventListener('pointermove', f); cancelAnimationFrame(id); };
+  }, []);
+  const letras = [...t.toUpperCase()].map((l, i) => <span key={i} style={{ '--i': i } as object}>{l}</span>);
+  return <div className={'firma' + (visto ? ' vio' : '')} ref={ref} aria-hidden="true" style={{ '--n': t.length } as object}><p>{letras}</p><p>{letras}</p></div>;
+}
+
 /** El cierre de todas las páginas: pedir algo que no está, preguntas y contacto. */
 export default function End() {
   const { settings: s } = useShop().site!;
@@ -45,6 +59,7 @@ export default function End() {
       <section className="asks"><h2 className="big">Preguntas</h2>
         <div>{s.faq.map((q) => <details key={q.q} name="p"><summary>{q.q}</summary><p>{q.a}</p></details>)}</div>
       </section>
+      <Firma t={s.storeName} />
       <p className="last">
         <span>{s.storeName} {new Date().getFullYear()}</span>
         {s.whatsapp && <a href={wa(s.whatsapp, 'Hola')} target="_blank" rel="noopener">WhatsApp</a>}

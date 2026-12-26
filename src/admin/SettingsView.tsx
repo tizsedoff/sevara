@@ -26,6 +26,20 @@ function Avisos() {
   );
 }
 
+const leer = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+/** Cómo anda el 3D de la tienda en este equipo, y la opción de fijar la calidad. No cambia lo que ven los clientes. */
+function Tresde() {
+  const [c, setC] = useState(() => leer('sevara_calidad')), [m] = useState<{ n: number; fps: number } | null>(() => { try { return JSON.parse(leer('sevara_medida')); } catch { return null; } });
+  const poner = (v: string) => { try { if (v) localStorage.setItem('sevara_calidad', v); else localStorage.removeItem('sevara_calidad'); } catch { /* sin memoria: queda automática */ } setC(v); };
+  return (
+    <fieldset className="box s12 avisos"><legend>El 3D en este equipo</legend>
+      <div><p>{m ? `La última vez anduvo a ${m.fps} cuadros por segundo, en calidad ${['baja', 'media', 'alta'][m.n]}.` : 'Abrí la tienda unos segundos en este equipo y acá vas a ver qué tan fluida anda.'}</p>
+        <p className="mut">En automática, la calidad baja sola en los equipos que no llegan. Lo que elijas acá vale para este equipo, no para tus clientes.</p></div>
+      <div className="seg" role="group" aria-label="Calidad del 3D">{[['', 'Automática'], ['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']].map(([v, t]) => <button key={v} type="button" aria-pressed={c === v} onClick={() => poner(v)}>{t}</button>)}</div>
+    </fieldset>
+  );
+}
+
 export default function SettingsView({ d }: { d: Panel }) {
   const [f, setF] = useState<Settings>(d.settings), [busy, setBusy] = useState(false), [pw, setPw] = useState({ current: '', next: '' });
   const logo = useRef<HTMLInputElement>(null);
@@ -57,6 +71,7 @@ export default function SettingsView({ d }: { d: Panel }) {
           <label htmlFor="s-pw1">Actual<input id="s-pw1" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
           <label htmlFor="s-pw2">Nueva, 8 caracteres o más<input id="s-pw2" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
           <button type="button" className="b" disabled={!pw.current || pw.next.length < 8} onClick={async () => { if (await run(() => api.password(pw.current, pw.next), 'Contraseña cambiada')) setPw({ current: '', next: '' }); }}>Cambiar contraseña</button></fieldset>
+        <Tresde />
       </div>
     </form>
   );

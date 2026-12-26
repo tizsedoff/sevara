@@ -16,6 +16,7 @@ export default function Stand({ p, eager }: { p: Product; eager?: boolean }) {
     <article className={'stand' + (p.stock ? '' : ' out')} style={{ '--vt': 'p-' + p.id } as object}>
       <a href={href('producto', p.id)} onClick={mark}>
         <span className="stand-p"><Photo src={p.images[0]} eager={eager} />{p.images[1] && <Photo src={p.images[1]} className="alt" />}</span>
+        <span className="stand-r" aria-hidden="true"><i><Photo src={p.images[0]} eager={eager} /></i></span>
         <h3>{junto(p.name)}</h3>
       </a>
       <p><span>{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</span>{p.stock ? <Sumar p={p} className="" label={`Sumar ${p.name} al pedido`}>Sumar</Sumar> : <em>Sin stock</em>}</p>

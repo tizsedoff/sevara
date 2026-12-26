@@ -4,7 +4,7 @@ import Icon from '../components/Icon';
 import Photo from '../components/Photo';
 import Stand from '../components/Stand';
 import { money } from '../lib/format';
-import { prepareImage } from '../lib/image';
+import { isCutout, prepareImage, sinFondo } from '../lib/image';
 import { go, href } from '../store/router';
 import { toast } from '../store/shop';
 import type { Panel, Product } from '../types';
@@ -15,7 +15,8 @@ const NUEVO: Omit<Product, 'id' | 'createdAt'> = { sku: '', name: '', category: 
 
 export default function Editor({ d, p }: { d: Panel; p: Product | null }) {
   const [f, setF] = useState<any>(() => { const x: any = p ? { ...p } : { ...NUEVO, category: d.categories[0]?.id || '' }; for (const k of ['price', 'oldPrice', 'cost', 'stock']) x[k] = x[k] ? String(x[k]) : p && k !== 'oldPrice' ? '0' : ''; return x; });
-  const [busy, setBusy] = useState(false), [up, setUp] = useState(0), [over, setOver] = useState(false);
+  const [busy, setBusy] = useState(false), [up, setUp] = useState(0), [over, setOver] = useState(false), [auto, setAuto] = useState(true), [proc, setProc] = useState('');
+  const orig = useRef<Record<string, string>>({}); // para volver a la foto como estaba
   const file = useRef<HTMLInputElement>(null), drag = useRef(-1);
   const put = (x: object) => setF((o: any) => ({ ...o, ...x }));
   const n = (k: string) => parseFloat(String(f[k]).replace(',', '.')) || 0;
@@ -31,10 +32,15 @@ export default function Editor({ d, p }: { d: Panel; p: Product | null }) {
   const files = async (l: FileList | null) => {
     for (const x of [...(l || [])].slice(0, 8 - f.images.length)) {
       setUp((v) => v + 1);
-      try { const url = await api.upload(await prepareImage(x)); setF((o: any) => ({ ...o, images: [...o.images, url] })); } catch (e) { toast((e as Error).message); }
+      try { const url = await api.upload(await prepareImage(x, 1200, auto ? 1 : 0)); setF((o: any) => ({ ...o, images: [...o.images, url] })); if (auto && !isCutout(url)) toast('Esa foto quedó con su fondo: no es de un solo color.'); } catch (e) { toast((e as Error).message); }
       setUp((v) => v - 1);
     }
     if (file.current) file.current.value = '';
+  };
+  const recortar = async (s: string, i: number) => {
+    setProc(s);
+    try { const url = await api.upload(await sinFondo(s)); orig.current[url] = s; setF((o: any) => ({ ...o, images: o.images.map((x: string, k: number) => (k === i ? url : x)) })); } catch (e) { toast((e as Error).message); }
+    setProc('');
   };
   const mv = (a: number, b: number) => { if (b < 0 || b >= f.images.length || a < 0) return; const l = [...f.images]; l.splice(b, 0, l.splice(a, 1)[0]); put({ images: l }); };
   const drop = (e: DragEvent, i: number) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) files(e.dataTransfer.files); else mv(drag.current, i); drag.current = -1; };
@@ -57,11 +63,13 @@ export default function Editor({ d, p }: { d: Panel; p: Product | null }) {
           <fieldset className="box"><legend>Fotos</legend>
             <ul className={'pics' + (over ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => drop(e, f.images.length - 1)}>
               {f.images.map((s: string, i: number) => <li key={s.slice(-60) + i} draggable onDragStart={() => { drag.current = i; }} onDrop={(e) => { e.stopPropagation(); drop(e, i); }}><Photo src={s} eager />{i === 0 && <em>Principal</em>}
+                {orig.current[s] ? <button type="button" className="fon" onClick={() => put({ images: f.images.map((x: string) => (x === s ? orig.current[s] : x)) })}>Volver a la original</button> : !isCutout(s) && <button type="button" className="fon" disabled={!!proc} onClick={() => recortar(s, i)}>{proc === s ? 'Recortando…' : 'Quitar fondo'}</button>}
                 <span><button type="button" onClick={() => mv(i, i - 1)} disabled={!i} aria-label="Mover antes"><Icon name="left" size={18} /></button><button type="button" onClick={() => mv(i, i + 1)} disabled={i === f.images.length - 1} aria-label="Mover después"><Icon name="right" size={18} /></button><button type="button" onClick={() => put({ images: f.images.filter((_: string, k: number) => k !== i) })} aria-label="Quitar foto"><Icon name="trash" size={18} /></button></span></li>)}
               {f.images.length < 8 && <li className="add"><button type="button" onClick={() => file.current?.click()}><Icon name="plus" />{up ? 'Subiendo…' : 'Agregar fotos'}</button></li>}
             </ul>
             <input ref={file} id="e-file" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => files(e.target.files)} />
-            <p className="mut">Hasta 8. Si la foto tiene fondo transparente (PNG o WebP), el producto queda recortado y parado sobre la línea.</p>
+            <label className="chk"><input id="e-auto" type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Quitar el fondo al subir</label>
+            <p className="mut">Hasta 8. Recortado, el producto queda parado sobre la línea y se refleja. Funciona mejor con el fondo liso, de un color distinto al del producto.</p>
             <label htmlFor="e-model">Modelo 3D<select id="e-model" value={MODELOS.some((m) => f.model === `modelos/${m}.glb`) || !f.model ? f.model : 'url'} onChange={(e) => put({ model: e.target.value === 'url' ? 'https://' : e.target.value })}><option value="">Sin 3D</option>{MODELOS.map((m) => <option key={m} value={`modelos/${m}.glb`}>{m[0].toUpperCase() + m.slice(1)}</option>)}<option value="url">Desde un enlace</option></select></label>
             {f.model && !f.model.startsWith('modelos/') && inp('model', 'Enlace al archivo .glb', { type: 'url' })}</fieldset>
 

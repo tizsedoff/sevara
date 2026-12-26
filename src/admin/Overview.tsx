@@ -5,8 +5,9 @@ import Photo from '../components/Photo';
 import { date, int, money, pct } from '../lib/format';
 import { href } from '../store/router';
 import type { KpiKey, Metrics, Panel } from '../types';
-import { Bars, Funnel, Moments, TimeChart, type Serie } from './Charts';
+import { Bars, Funnel, Moments, Spark, TimeChart, type Serie } from './Charts';
 import { activar, useAvisos } from './avisos';
+import { Esqueleto } from './Esqueleto';
 import { run } from './store';
 
 const KPIS: [KpiKey, string, (n: number) => string][] = [
@@ -51,16 +52,17 @@ export default function Overview({ d }: { d: Panel }) {
   const [days, setDays] = useState(30), [m, setM] = useState<Metrics | null>(null), [k, setK] = useState<Serie>('ventas'), [err, setErr] = useState('');
   useEffect(() => { let on = true; api.metrics(days).then((x) => on && (setM(x), setErr(''))).catch((e) => on && setErr(e.message)); return () => { on = false; }; }, [days, d]);
   if (err) return <div className="box void"><h2>No se pudieron calcular las métricas</h2><p>{err}</p></div>;
-  if (!m) return <div className="box void" role="status">Calculando…</div>;
+  if (!m) return <Esqueleto />;
   const P = Object.fromEntries(d.products.map((p) => [p.id, p]));
   const dv = delta(m.kpi.ventas.v, m.kpi.ventas.prev), nuevos = d.orders.filter((o) => o.status === 'nuevo'), porEnviar = d.orders.filter((o) => o.status === 'confirmado'), sinLeer = d.inquiries.filter((c) => !c.read), bajo = m.stockBajo.map((id) => P[id]).filter(Boolean);
   const titulo = !m.kpi.ventas.v ? m.kpi.pedidos.v ? 'Todavía no confirmaste ningún pedido de este período' : 'Todavía no hay ventas en este período' : `Vendiste ${money(m.kpi.ventas.v)}${m.kpi.ventas.prev ? `, ${Math.abs(Math.round(dv * 100))} % ${dv >= 0 ? 'más' : 'menos'} que en los ${days} días anteriores` : ` en los últimos ${days} días`}`;
+  const hoy = m.serie[m.serie.length - 1], cu = (n: number, a: string, b: string) => `${int(n)} ${n === 1 ? a : b}`;
   const thumb = (id: string) => <span className="thumb"><Photo src={P[id]?.images[0]} /></span>;
 
   return (
     <>
       <header className="page-h">
-        <h1>{titulo}</h1>
+        <div><h1>{titulo}</h1><p className="hoy"><i aria-hidden="true" />Hoy: {cu(hoy.pedidos, 'pedido', 'pedidos')}, {cu(hoy.visitas, 'visita', 'visitas')}{hoy.ventas > 0 && `, ${money(hoy.ventas)} vendidos`}</p></div>
         <div className="seg" role="group" aria-label="Período">{[7, 30, 90].map((n) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n} días</button>)}</div>
       </header>
       {!d.products.length && <div className="first"><p>Todavía no hay productos cargados.</p><div className="acts"><a className="b dark" href={href('admin', 'productos_nuevo')}>Cargar el primero</a><button className="b" onClick={() => run(() => api.samples(), 'Productos de ejemplo cargados', true)}>Usar los de ejemplo</button></div></div>}
@@ -70,7 +72,7 @@ export default function Overview({ d }: { d: Panel }) {
           <div className="kpis">
             {KPIS.map(([key, t, fmt]) => {
               const { v, prev } = m.kpi[key], x = delta(v, prev), serie = key === 'ventas' || key === 'pedidos' || key === 'visitas';
-              const inner = <><span>{t}</span><strong><Num v={v} fmt={fmt} /></strong><small className={!prev ? 'none' : x < -0.005 ? 'down' : 'up'}>{prev ? <><Icon name={x < -0.005 ? 'down' : 'up'} size={14} />{Math.abs(Math.round(x * 100))} %<em> antes {fmt(prev)}</em></> : 'Sin datos anteriores'}</small></>;
+              const inner = <><span>{t}</span><strong><Num v={v} fmt={fmt} /></strong><small className={!prev ? 'none' : x < -0.005 ? 'down' : 'up'}>{prev ? <><Icon name={x < -0.005 ? 'down' : 'up'} size={14} />{Math.abs(Math.round(x * 100))} %<em> antes {fmt(prev)}</em></> : 'Sin datos anteriores'}</small>{serie && <Spark v={m.serie.map((s) => s[key as Serie])} />}</>;
               return serie ? <button key={key} aria-pressed={k === key} onClick={() => setK(key as Serie)}>{inner}</button> : <div key={key}>{inner}</div>;
             })}
           </div>

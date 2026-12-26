@@ -11,6 +11,7 @@ import { reduced } from '../lib/hooks';
 import { onLine, ordered } from '../lib/order';
 import { href } from '../store/router';
 import { count, show, useShop } from '../store/shop';
+import type { Product } from '../types';
 
 const S = 'M66 22C40 14 30 34 50 46s10 38-18 32';
 const cl = (k: number) => Math.min(1, Math.max(0, k)), ease = (k: number) => k * k * (3 - 2 * k);
@@ -20,7 +21,7 @@ export default function Home() {
   const { site: s, cart } = useShop(), site = s!, { settings, categories } = site;
   const items = useMemo(() => onLine(site), [site]), N = items.length;
   const rebajas = useMemo(() => ordered(site).filter((p) => off(p) > 0 && p.stock), [site]);
-  const [i, setI] = useState(-1), [fin, setFin] = useState(false), [solo, setSolo] = useState(false), [abajo, setAbajo] = useState(false), cuadro = useRef(0), map = useRef<SVGSVGElement>(null), piso = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(-1), [fin, setFin] = useState(false), [solo, setSolo] = useState(false), [abajo, setAbajo] = useState(false), [girado, setGirado] = useState(false), [senal, setSenal] = useState<Product | null>(null), cuadro = useRef(0), map = useRef<SVGSVGElement>(null), piso = useRef<HTMLDivElement>(null);
 
   // el scroll es el recorrido: primero baja a la línea, después camina y al final vuelve a alejarse
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function Home() {
       const zoom = p < N + 0.1 ? cl((p - 0.06) / 0.8) : 1 - cl((p - N - 0.1) / 0.8);
       line.go({ zoom, at });
       const lejos = p < 0.5 || p > N + 0.45;
-      setI(lejos ? -1 : Math.round(at)); setFin(p > N / 2); setAbajo(p > N + 1.25);
+      setI(lejos ? -1 : Math.round(at)); setFin(p > N / 2); setAbajo(p > N + 1.25); line.pausa(scrollY > document.querySelector<HTMLElement>('.home')!.offsetHeight + 40);
       const b = piso.current?.getBoundingClientRect(), dorado = !!b && b.top < 40 && b.bottom > 40; // el encabezado está sobre el piso dorado
       document.documentElement.dataset.ground = lejos && !dorado ? 'black' : 'gold';
     };
@@ -58,11 +59,25 @@ export default function Home() {
   }, [solo]);
   useEffect(() => () => cancelAnimationFrame(cuadro.current), []);
 
+  useEffect(() => { line.alGirar = () => setGirado(true); line.alSenalar = setSenal; return () => { line.alGirar = line.alSenalar = () => {}; }; }, []);
+  // con las flechas también se camina
+  const aca = useRef(i); aca.current = i;
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, n = aca.current + d;
+      if (!d || e.altKey || e.metaKey || e.ctrlKey || (e.target as Element).closest('input,textarea,select,[role="dialog"],.row') || scrollY > (N + 1) * paso()) return;
+      e.preventDefault(); if (n < 0) scrollTo({ top: 0, behavior: 'smooth' }); else if (n < N) saltar(n);
+    };
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f);
+  }, [N]);
+
   const saltar = (n: number) => scrollTo({ top: (n + 1) * paso(), behavior: Math.abs(n - i) > 5 ? 'auto' : 'smooth' });
   const tocar = (e: MouseEvent) => {
     const path = map.current!.querySelector('path')!, L = path.getTotalLength(), r = map.current!.getBoundingClientRect(), x = 26 + ((e.clientX - r.left) / r.width) * 48, y = 14 + ((e.clientY - r.top) / r.height) * 72;
     let b = 0, m = 1e9; for (let n = 0; n < N; n++) { const q = path.getPointAtLength((L * n) / Math.max(1, N - 1)), d = Math.hypot(q.x - x, q.y - y); if (d < m) { m = d; b = n; } } saltar(b);
   };
+  /** El texto bajo el título; al señalar un producto de la línea, en su lugar dice cuál es. */
+  const pie = (t: string) => <p className={'pie' + (senal ? ' con' : '')}>{t}{senal && <span key={senal.id} aria-hidden="true"><b>{senal.name}</b>{money(senal.price)}</span>}</p>;
   const p = items[i], cat = p && categories.find((c) => c.id === p.category), del = p ? items.filter((x) => x.category === p.category) : [];
   return (
     <>
@@ -70,13 +85,14 @@ export default function Home() {
         <div className={'far' + (p ? ' gone' : '')} inert={!!p}>
           {!N ? <><h1><Palabras t="Estamos preparando el catálogo" /></h1><p>Mientras tanto, contanos qué estás buscando.</p>
             <div className="ctas"><button className="act oro" onClick={pedir}>Decinos qué buscás</button>{settings.whatsapp && <a className="act hueco" href={wa(settings.whatsapp, 'Hola')} target="_blank" rel="noopener">WhatsApp</a>}</div></>
-          : fin && !p ? <><h2 className="big"><Palabras t="Esa es toda la línea. ¿Qué te llevás?" /></h2><p>{count(cart) ? `Tenés ${count(cart)} ${count(cart) === 1 ? 'producto' : 'productos'} en tu pedido.` : 'Elegí con calma: en la web no se paga nada.'}</p>
+          : fin && !p ? <><h2 className="big"><Palabras t="Esa es toda la línea. ¿Qué te llevás?" /></h2>{pie(count(cart) ? `Tenés ${count(cart)} ${count(cart) === 1 ? 'producto' : 'productos'} en tu pedido.` : 'Elegí con calma: en la web no se paga nada.')}
             <div className="ctas">{count(cart) ? <><button className="act oro" onClick={() => show('cart')}>Terminar pedido</button><a className="act hueco" href={href('catalogo')}>Ver el catálogo</a></> : <><a className="act oro" href={href('catalogo')}>Ver el catálogo</a><button className="act hueco" onClick={pedir}>Pedir otra cosa</button></>}</div></>
-          : <><h1><Palabras t={settings.heroTitle} /></h1><p>{settings.heroText}</p>
+          : <><h1><Palabras t={settings.heroTitle} /></h1>{pie(settings.heroText)}
             <div className="ctas"><a className="act oro" href={href('catalogo')}>Ver el catálogo</a>{N > 2 && <button className="act hueco" onClick={recorrer}>Recorrer la línea</button>}</div></>}
         </div>
         {p && (
           <div className="near">
+            {p.model && !girado && i < 2 && <p className="giralo" aria-hidden="true">Arrastralo para girarlo</p>}
             <div key={p.id} className="cap" aria-live="polite">
               <h2><a href={href('producto', p.id)}><Palabras t={p.name} /></a></h2>
               <p><span>{money(p.price)}{off(p) > 0 && <s>{money(p.oldPrice)}</s>}</span>{p.stock ? <Sumar p={p} /> : <em>Sin stock</em>}<a className="lk" href={href('producto', p.id)}>Ver en detalle</a></p>

@@ -31,7 +31,7 @@ Sin Supabase configurado los datos se guardan en `server/data/` y las fotos en `
 | --- | --- |
 | `src/pages`, `src/components` | La tienda |
 | `src/admin` | El panel |
-| `src/three` | `line` (la S, la cámara y los productos) y `studio` (luces, materiales y carga de modelos) |
+| `src/three` | `line` (la S, la cámara y los productos), `cinta` (la barra de oro), `reflejo` (espejo del piso, sombras y resplandor), `fundir` (junta cada producto en una sola pieza) y `studio` (luces, carga de modelos y control de calidad) |
 | `src/data` | `http` habla con la API; `demo` usa las mismas reglas en el navegador |
 | `src/store` | Rutas, pedido y datos de la tienda |
 | `shared` | Reglas de negocio y cálculo de métricas, sin HTTP ni base de datos |
@@ -47,7 +47,11 @@ Sin Supabase configurado los datos se guardan en `server/data/` y las fotos en `
 - Las métricas arrancan en cero. El navegador con el que entrás al panel no suma visitas.
 - Las visitas son contadores por hora. No se guardan datos personales ni se usan cookies.
 - Las fotos con fondo transparente (PNG o WebP) se recortan solas y quedan paradas sobre la línea. Conviene usar siempre ese tipo de foto.
-- Un producto sin modelo `.glb` también entra en la línea: se ve su foto parada, como una figura.
+- Si la foto tiene un fondo liso, el panel lo quita solo al subirla (se puede apagar, y cada foto tiene *Quitar fondo* y *Volver a la original*). Está en `src/lib/image.ts`.
+- Un producto sin modelo `.glb` también entra en la línea: se ve su foto parada, como una figura, con sombra y reflejo.
+- La calidad del 3D se acomoda sola a cada equipo: baja si no llega a 38 cuadros por segundo y vuelve a subir si le sobra. En *Ajustes, El 3D en este equipo* se ve a cuánto anda y se puede fijar.
+- Los modelos `.glb` no pueden llevar texturas: solo colores y materiales lisos. Todos comparten un mismo material para que la web sea liviana.
+- El panel tiene modo oscuro y claro, los pedidos se ven en lista o en tablero (se arrastran de una etapa a otra), y Ctrl+K busca pedidos, productos y secciones.
 - La intro se ve una vez por visita y solo al entrar por la portada. Se saltea con un toque, y no aparece si la persona pidió menos movimiento en su equipo. Está en `index.html`, `src/lib/intro.ts` y `src/styles/base.css`.
 - Al compartir el enlace de un producto por WhatsApp o redes se ve su foto, su nombre y su precio (lo arma `server/app.js`). La imagen de la portada es `public/og.jpg`.
 - Si pasás a un dominio propio, cambiá la dirección en `index.html` y en `public/robots.txt`, y cargá `SITE_URL` en Vercel.

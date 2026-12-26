@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { money, off, wa } from '../lib/format';
 import { useMedia } from '../lib/hooks';
 import { show, toast, track, useShop } from '../store/shop';
@@ -25,6 +25,18 @@ export default function Ficha({ p, alBajar }: { p: Product; alBajar(si: boolean)
     return () => { a.disconnect(); b.disconnect(); alBajar(false); };
   }, []);
   const libre = p.stock - cart.filter((l) => l.id === p.id).reduce((a, l) => a + l.qty, 0), tono = p.colors[color]?.name || '', sumado = () => setQty(1);
+  // un toque acerca la foto y moverse la recorre; sin acercar, deslizar pasa a la siguiente
+  const [lupa, setLupa] = useState(false), toque = useRef({ x: 0, y: 0, on: false }), total = p.images.length;
+  const apuntar = (e: PointerEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(), k = (v: number) => Math.min(100, Math.max(0, v * 100)); e.currentTarget.style.setProperty('--ox', k((e.clientX - r.left) / r.width) + '%'); e.currentTarget.style.setProperty('--oy', k((e.clientY - r.top) / r.height) + '%'); };
+  const visor = p.images[0] ? {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { toque.current = { x: e.clientX, y: e.clientY, on: true }; },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => { if (lupa) apuntar(e); },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      const t = toque.current, dx = e.clientX - t.x; if (!t.on) return; t.on = false;
+      if (Math.abs(dx) < 8 && Math.abs(e.clientY - t.y) < 8) { apuntar(e); setLupa(!lupa); } else if (!lupa && total > 1 && Math.abs(dx) > 40) setFoto((foto + (dx < 0 ? 1 : total - 1)) % total);
+    },
+    onPointerLeave: (e: PointerEvent<HTMLElement>) => { if (e.pointerType === 'mouse') setLupa(false); },
+  } : {};
   const compartir = async () => {
     const d = { title: p.name, text: `${p.name}, ${money(p.price)}`, url: location.href };
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share(d); return; } catch (e) { if ((e as Error).name === 'AbortError') return; } }
@@ -34,8 +46,9 @@ export default function Ficha({ p, alBajar }: { p: Product; alBajar(si: boolean)
   return (
     <section className={'ficha' + (cae ? ' cae' : '')} ref={raiz} aria-labelledby="ficha-t">
       <div className="ficha-f">
-        <div className="ficha-p"><Photo key={foto} src={p.images[foto]} alt={p.name} eager /></div>
-        {p.images.length > 1 && <div className="ficha-m" role="group" aria-label="Fotos">{p.images.map((f, i) => <button key={f} type="button" aria-pressed={i === foto} aria-label={`Foto ${i + 1} de ${p.images.length}`} onClick={() => setFoto(i)}><Photo src={f} /></button>)}</div>}
+        <div className={'ficha-p' + (lupa ? ' lupa' : '')} {...visor}><Photo key={foto} src={p.images[foto]} alt={p.name} eager /></div>
+        <div className={'ficha-r' + (lupa ? ' lejos' : '')} aria-hidden="true"><i><Photo key={foto} src={p.images[foto]} eager /></i></div>
+        {p.images.length > 1 && <div className="ficha-m" role="group" aria-label="Fotos">{p.images.map((f, i) => <button key={f} type="button" aria-pressed={i === foto} aria-label={`Foto ${i + 1} de ${p.images.length}`} onClick={() => { setFoto(i); setLupa(false); }}><Photo src={f} /></button>)}</div>}
       </div>
       <div className="ficha-i">
         <h1 id="ficha-t"><Palabras t={p.name} /></h1>
