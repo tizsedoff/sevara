@@ -54,8 +54,8 @@ export function crearCinta(P: (d: number, out?: THREE.Vector3) => THREE.Vector3,
   };
   const L = (h: string) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
   const cerca = new THREE.ShaderMaterial({
-    uniforms: { ...ref.u, ...vivo, uZ: { value: 0 }, uFoco: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uLuz: { value: 0 }, uFondo: { value: new THREE.Color('#c9a043') }, uLejos: { value: new THREE.Vector2(16, 36) } }, transparent: true,
-    vertexShader: 'attribute vec2 aL; varying vec2 vL; varying vec3 vPos, vN; void main(){ vL = aL; vPos = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+    uniforms: { ...ref.u, ...vivo, uZ: { value: 0 }, uFoco: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uLuz: { value: 0 }, uFondo: { value: new THREE.Color('#c9a043') }, uLejos: { value: new THREE.Vector2(16, 36) } }, transparent: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6,
+    vertexShader: 'attribute vec2 aL; varying vec2 vL; varying vec3 vPos, vN; void main(){ vL = aL; vPos = position; vN = normal; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition; }',
     fragmentShader: `varying vec2 vL; varying vec3 vPos, vN; uniform float uZ, uLuz; uniform vec3 uFoco, uCam, uFondo; uniform vec2 uLejos;
       ${RUIDO} ${GLSL_REFLEJO} ${VIVO}
       void main(){
@@ -92,7 +92,9 @@ export function crearCinta(P: (d: number, out?: THREE.Vector3) => THREE.Vector3,
     /** Cuánta línea se ve (0 a 1), qué tan cerca está la cámara y cuánto resplandor queda. */
     pon(rev: number, z: number, luz: number) {
       const i = Math.floor(rev * SEG); geo.setDrawRange(0, i * (q - 1) * 6); hg.setDrawRange(0, i * 36);
-      cerca.uniforms.uZ.value = z; top.visible = z > 0.01; base.visible = z < 0.995; halo.uniforms.f.value = luz; hm.visible = luz > 0.01;
+      cerca.uniforms.uZ.value = z; top.visible = z > 0.01; base.visible = z < 0.995;
+      // mientras se funden, las dos capas ocupan el mismo lugar: la de arriba se adelanta un pelo y deja que la profundidad la escriba la otra
+      cerca.polygonOffset = base.visible; cerca.depthWrite = !base.visible; halo.uniforms.f.value = luz; hm.visible = luz > 0.01;
     },
     dispose() { geo.dispose(); hg.dispose(); metal.dispose(); cerca.dispose(); halo.dispose(); },
   };

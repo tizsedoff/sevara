@@ -186,6 +186,7 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
     look.copy(mid).multiplyScalar(1 - o).lerp(P(d, t).setY(0.95), z);
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * D, look.y + Math.sin(el) * D, look.z + Math.cos(az) * Math.cos(el) * D);
     camera.lookAt(look);
+    camera.near = Math.max(0.5, (D - 14) * 0.35); // de lejos, más precisión para lo que está casi pegado al oro
     const ox = tall ? 0 : mix(-0.17 * (1 - o), 0, z), oy = tall ? mix(mix(0.105, 0.06, o), 0.075, z) : mix(mix(-0.01, 0.06, o), 0.07 + bajo * 0.055, z);
     camera.setViewOffset(w, h, ox * w, oy * h, w, h);
 
