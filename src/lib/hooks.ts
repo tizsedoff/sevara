@@ -30,6 +30,16 @@ export function useDialog(open: boolean, close: () => void) {
   }, [open]);
   return ref;
 }
+/** Pasa a verdadero la primera vez que el elemento entra en pantalla, y queda así. */
+export function useVisto<T extends Element>(margin = '0px 0px -14% 0px') {
+  const ref = useRef<T>(null), [v, set] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { set(true); io.disconnect(); } }, { rootMargin: margin });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, [margin]);
+  return [ref, v] as const;
+}
 export function useInView<T extends Element>(margin = '0px') {
   const ref = useRef<T>(null);
   const [inView, set] = useState(false);

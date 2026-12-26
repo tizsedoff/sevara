@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api } from '../data';
 import { setCurrency } from '../lib/format';
+import { setTienda } from '../lib/seo';
 import type { Product, Site } from '../types';
 
 export interface Line { id: string; color: string; qty: number }
@@ -18,7 +19,7 @@ export const useShop = () => useSyncExternalStore((f) => (subs.add(f), () => sub
 export async function loadSite() {
   try {
     const site = await api.site();
-    setCurrency(site.settings.currency);
+    setCurrency(site.settings.currency); setTienda(site.settings.storeName);
     const vivos = new Map(site.products.map((p) => [p.id, p]));
     set({ site, error: '', cart: state.cart.filter((l) => vivos.has(l.id)) });
   } catch (e) { set({ error: (e as Error).message }); }
@@ -48,10 +49,11 @@ export function add(p: Product, qty = 1, color = p.colors[0]?.name || '', aviso 
   const otros = state.cart.reduce((a, l, k) => a + (l.id === p.id && k !== i ? l.qty : 0), 0);
   const actual = i >= 0 ? state.cart[i].qty : 0;
   const n = Math.min(p.stock - otros, actual + qty);
-  if (n <= actual) return toast(`No quedan más de ${p.stock} en stock.`);
+  if (n <= actual) { toast(`No quedan más de ${p.stock} en stock.`); return false; }
   save(i >= 0 ? state.cart.map((l, k) => (k === i ? { ...l, qty: n } : l)) : [...state.cart, { id: p.id, color, qty: n }]);
   track('carrito');
   if (aviso) toast('Sumado a tu pedido');
+  return true;
 }
 export const setQty = (line: Line, qty: number) =>
   save(qty < 1 ? state.cart.filter((l) => l !== line) : state.cart.map((l) => (l === line ? { ...l, qty } : l)));

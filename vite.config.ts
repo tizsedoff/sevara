@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 const aislado = (): Plugin => ({
   name: 'vista-previa',
   enforce: 'post',
-  transformIndexHtml: (html) => html.replace(/ crossorigin/g, ''),
+  transformIndexHtml: (html) => html.replace(/ crossorigin/g, '').replace(/\s*<!-- web -->[\s\S]*<!-- \/web -->/, ''),
   generateBundle(_, files) {
     for (const f of Object.values(files)) {
       if (f.type !== 'asset' || !f.fileName.endsWith('.css')) continue;
@@ -16,6 +16,7 @@ const aislado = (): Plugin => ({
   },
   // y los modelos como texto, que es lo que ese marco deja leer a cualquier visitante
   closeBundle() {
+    for (const f of ['og.jpg', 'icono-180.png', 'icono-192.png', 'icono-512.png', 'manifest.webmanifest', 'robots.txt']) fs.rmSync('dist-demo/' + f, { force: true });
     const dir = 'dist-demo/modelos/';
     if (!fs.existsSync(dir)) return;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.glb'))) {

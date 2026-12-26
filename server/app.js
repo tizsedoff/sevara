@@ -101,6 +101,33 @@ panel.post('/fotos', ruta(async (q) => {
 }));
 app.use('/api/panel', panel);
 
+/* ---------- al compartir un producto se ve su foto, su precio y su nombre ---------- */
+// WhatsApp y las redes no ejecutan la web: a ellas (y solo a ellas) se les manda esta versión mínima
+const VISTA = /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot/;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const origen = (req) => (process.env.SITE_URL || `${process.env.VERCEL ? 'https' : req.protocol}://${req.headers.host}`).replace(/\/$/, '');
+app.get('/producto/:id', async (req, res, next) => {
+  if (!VISTA.test(req.headers['user-agent'] || '')) return next();
+  try {
+    const { settings: s, products } = await tienda.sitio(), p = products.find((x) => x.id === req.params.id), url = origen(req);
+    const abs = (x) => new URL(x || 'og.jpg', url + '/').href;
+    const precio = p && (s.currency === 'ARS' ? '$ ' : 'US$ ') + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(p.price);
+    const t = p ? p.name : s.storeName, d = p ? `${precio}. ${p.stock ? p.description : 'Sin stock por ahora.'}`.slice(0, 200) : s.heroTitle;
+    res.set('Cache-Control', 'public, max-age=300').status(p ? 200 : 404).send(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(t)}</title>
+<meta name="description" content="${esc(d)}"><meta property="og:site_name" content="${esc(s.storeName)}"><meta property="og:type" content="${p ? 'product' : 'website'}">
+<meta property="og:title" content="${esc(t)}"><meta property="og:description" content="${esc(d)}"><meta property="og:image" content="${esc(abs(p?.images[0]))}">
+<meta property="og:url" content="${esc(p ? `${url}/producto/${encodeURIComponent(p.id)}` : url)}"><meta name="twitter:card" content="summary_large_image"></head>
+<body><h1>${esc(t)}</h1><p>${esc(d)}</p><p><a href="${esc(url)}">${esc(s.storeName)}</a></p></body></html>`);
+  } catch (e) { next(e); }
+});
+app.get('/sitemap.xml', async (req, res, next) => {
+  try {
+    const { categories, products } = await tienda.sitio(), url = origen(req);
+    const r = ['', '/catalogo', ...categories.filter((c) => products.some((p) => p.category === c.id)).map((c) => '/catalogo/' + c.id), ...products.map((p) => '/producto/' + encodeURIComponent(p.id))];
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${r.map((x) => `<url><loc>${esc(url + x)}</loc></url>`).join('\n')}\n</urlset>\n`);
+  } catch (e) { next(e); }
+});
+
 app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe.' }));
 app.use((err, req, res, _next) => {
   if (err instanceof DatoInvalido) return res.status(err.status).json({ error: err.message });

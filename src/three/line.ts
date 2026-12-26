@@ -19,11 +19,12 @@ const GOLD = new THREE.Color('#c9a043'), BLACK = new THREE.Color('#000000');
 const W = 2.7, GAP = 2.2, GAP_CAT = 1.1, FOV = 28, TAN = Math.tan((FOV * Math.PI) / 360);
 const cl = (k: number) => Math.min(1, Math.max(0, k)), ease = (k: number) => k * k * (3 - 2 * k), mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Record<string, HTMLElement>, on: { ready(): void; hover(i: number): void; pick(i: number): void }) {
+export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Record<string, HTMLElement>, on: { ready(): void; hover(i: number): void; pick(i: number): void; abierta(): void }, intro = false) {
   const still = reduced(), N = stops.length;
   const st = createStage(canvas), { scene, camera } = st;
-  camera.fov = FOV; camera.near = 0.5; camera.far = 600;
+  camera.fov = FOV; camera.near = 0.5; camera.far = 1400;
 
+  let dead = false;
   /* ---------- la curva, medida para que entren todos ---------- */
   const v = (x: number, y: number) => new THREE.Vector3(x - 50, 0, y - 50);
   const curve = new THREE.CurvePath<THREE.Vector3>();
@@ -31,10 +32,11 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
   curve.add(new THREE.CubicBezierCurve3(v(50, 46), v(70, 58), v(60, 84), v(32, 78)));
   curve.arcLengthDivisions = 400;
   const pos: number[] = [];
-  let len = 1.9;
+  const INI = 4.3; // lugar para que el nombre de la primera categoría entre antes del primer producto
+  let len = INI;
   stops.forEach((s, i) => { if (i) len += GAP + (s.cat !== stops[i - 1].cat ? GAP_CAT : 0); pos.push(len); });
   len = Math.max(len + 1.9, 26);
-  if (N > 1 && pos[N - 1] < len - 2) { const k = (len - 3.8) / (pos[N - 1] - 1.9); pos.forEach((p, i) => (pos[i] = 1.9 + (p - 1.9) * k)); }
+  if (N > 1 && pos[N - 1] < len - 2) { const k = (len - INI - 1.9) / (pos[N - 1] - INI); pos.forEach((p, i) => (pos[i] = INI + (p - INI) * k)); }
   const k = len / curve.getLength();
   const P = (d: number, out = new THREE.Vector3()) => out.copy(curve.getPointAt(cl(d / len))).multiplyScalar(k);
   /** Hacia dónde mira la cámara en ese punto: siempre del mismo lado de la línea. */
@@ -83,14 +85,30 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
   const fog = (scene.fog = new THREE.Fog(0x000000, 100, 200));
   const key = new THREE.DirectionalLight(0xfff1dc, 1.2); key.position.set(-6, 10, 7); scene.add(key);
 
+  /* ---------- el nombre de cada categoría, pintado en el piso como en una calle ---------- */
+  const pinturas: { d: number; m: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = [];
+  document.fonts.load('200px Marcellus').catch(() => null).then(() => {
+    if (dead) return;
+    stops.forEach((s, i) => {
+      const texto = labels[s.cat]?.textContent; if (!texto || (i && stops[i - 1].cat === s.cat)) return;
+      const cv = document.createElement('canvas'), g = cv.getContext('2d')!, font = '200px Marcellus, serif';
+      g.font = font; cv.width = Math.ceil(g.measureText(texto).width) + 20; cv.height = 270;
+      g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.fillText(texto, 10, 200);
+      const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8;
+      const w = Math.min(2.6, cv.width / 200 * 0.62), mat = new THREE.MeshBasicMaterial({ map: tex, color: '#5d430d', transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.3).rotateX(-Math.PI / 2), mat), d = Math.max(0.2, pos[i] - 2.35);
+      P(d, m.position).setY(0.012); m.rotation.y = side(d); m.renderOrder = 2; scene.add(m); pinturas.push({ d, m, mat });
+    });
+  });
+
   /** Con pocos productos la línea queda vacía de lejos: se muestran más grandes. */
   const few = Math.min(1.9, Math.max(1, 12 / Math.max(1, N)));
   /* ---------- los productos ---------- */
   const items = stops.map((s, i) => {
     const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); g.visible = false; scene.add(g);
-    return { s, i, g, spin, low: null as THREE.Object3D | null, high: null as THREE.Object3D | null, asked: false, face: side(pos[i]), h: 1.5, far: few, born: 0 };
+    return { s, i, g, spin, low: null as THREE.Object3D | null, high: null as THREE.Object3D | null, asked: false, face: side(pos[i]), h: 1.5, far: few, born: 0, salto: 0 };
   });
-  let dead = false, ready = false, color: { id: string; hex: string | null } = { id: '', hex: null };
+  let ready = false, color: { id: string; hex: string | null } = { id: '', hex: null };
   const put = (it: (typeof items)[0], m: THREE.Object3D) => {
     const b = new THREE.Box3().setFromObject(m); it.h = b.max.y; it.far = Math.min(few, Math.max(1, (W * 0.95) / Math.max(0.1, Math.min(b.max.x - b.min.x, b.max.z - b.min.z)))); it.g.add(contactShadow(m, 0.5)); it.low = m; it.spin.add(m); it.g.visible = true;
   };
@@ -109,7 +127,9 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
 
   /* ---------- puntero: elegir de lejos, girar de cerca ---------- */
   const xy = stops.map(() => new THREE.Vector2(-999, -999));
-  let draw = still ? 1 : 0, hover = -1, held = false, moved = 0, px = 0, py = 0, vy = 0, yaw = 0, tilt = 0, mx = 0, tmx = 0;
+  // la intro: 0 es el logo plano visto desde arriba, 1 es la tienda; "paso" es cuánta línea ya tiene productos
+  let abre = intro ? 0 : 1, vel = 0, paso = 0, avisada = !intro;
+  let draw = still || intro ? 1 : 0, hover = -1, held = false, moved = 0, px = 0, py = 0, vy = 0, yaw = 0, tilt = 0, mx = 0, tmx = 0;
   let goal: Goal = { zoom: 0, at: 0, item: false }, zoom = 0, at = 0, near = 0, first = true;
   const hit = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let b = -1, m = e.pointerType === 'mouse' ? 44 : 54; xy.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < m) { m = d; b = i; } }); return b; };
   canvas.addEventListener('pointerdown', (e) => { held = true; moved = 0; px = e.clientX; py = e.clientY; if (goal.item) canvas.setPointerCapture(e.pointerId); });
@@ -137,34 +157,41 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
     zoom = damp(zoom, goal.zoom, 4.2 * f, dt || 0.016); at = damp(at, goal.at, (goal.item ? 3.4 : 6.5) * f, dt || 0.016); near = damp(near, goal.item ? 1 : 0, 4 * f, dt || 0.016); mx = damp(mx, tmx, 3, dt);
     if (!held) { yaw += vy; vy *= Math.exp(-4 * dt); if (!goal.item) { yaw = damp(yaw, 0, 4, dt); tilt = damp(tilt, 0, 4, dt); } }
 
+    if (vel && abre < 1) abre = Math.min(1, abre + (dt / 2.3) * vel);
+    if (abre >= 1 && !avisada) { avisada = true; on.abierta(); }
+    const o = 1 - ease(cl(abre)); // cuánto queda del logo plano
     const z = ease(cl(zoom)), rev = 1 - (1 - draw) ** 2.2;
     geo.setDrawRange(0, Math.floor(rev * SEG) * (q / 2) * 6);
 
+    paso = intro ? Math.max(paso, abre > 0.3 ? Math.min(1, paso + dt / 1.7) : 0) : rev;
     // cámara: se interpola en ángulo y distancia, así baja describiendo una curva
     const d = dist(at), cur = Math.round(Math.max(0, Math.min(N - 1, at))), face = side(d), hh = mix(items[Math.floor(at)]?.h ?? 1.5, items[Math.min(N - 1, Math.ceil(at))]?.h ?? 1.5, at % 1);
     const e0 = tall ? 0.98 : 0.84, farH = size.z * Math.sin(e0) + 2.6, room = tall ? 0.62 : 0.85;
+    const lado = Math.min(0.62 * w, 0.37 * h); // tamaño del logo de la intro, igual que en el CSS
     const D0 = Math.max(farH / (2 * TAN * room), (size.x + 2.4) / (2 * TAN * asp * (tall ? 0.8 : 0.5)));
     const D1 = mix(Math.max(tall ? 10.8 : 10.4, 2.75 / (2 * TAN * asp)), Math.max(tall ? 9.2 : 7.4, 2.5 / (2 * TAN * asp * (tall ? 1 : 0.5))), near);
-    const D = Math.exp(mix(Math.log(D0), Math.log(D1), z)), el = mix(e0, 0.2 + near * 0.03 + tilt * near, z), az = face * z + mx * mix(0.05, 0.1, z);
+    const D = Math.exp(mix(mix(Math.log(D0), Math.log((k * 50 * h) / (TAN * lado)), o), Math.log(D1), z)), el = mix(mix(e0, Math.PI / 2 - 0.002, o), 0.2 + near * 0.03 + tilt * near, z), az = face * z + mx * mix(0.05, 0.1, z) * (1 - o) - Math.sin(o * Math.PI) * 0.42;
     // caminando, la línea queda siempre a la misma altura; en la ficha se centra el producto
-    look.copy(mid).lerp(P(d, t).setY(mix(0.95, hh * 0.5, near)), z);
+    look.copy(mid).multiplyScalar(1 - o).lerp(P(d, t).setY(mix(0.95, hh * 0.5, near)), z);
     camera.position.set(look.x + Math.sin(az) * Math.cos(el) * D, look.y + Math.sin(el) * D, look.z + Math.cos(az) * Math.cos(el) * D);
     camera.lookAt(look);
-    const ox = tall ? 0 : mix(-0.17, mix(0, 0.2, near), z), oy = tall ? mix(0.075, mix(0.075, 0.2, near), z) : mix(-0.01, mix(0.07, 0.03, near), z);
+    const ox = tall ? 0 : mix(-0.17 * (1 - o), mix(0, 0.2, near), z), oy = tall ? mix(mix(0.105, 0.06, o), mix(0.075, 0.2, near), z) : mix(mix(-0.01, 0.06, o), mix(0.07, 0.03, near), z);
     camera.setViewOffset(w, h, ox * w, oy * h, w, h);
 
     // del negro al dorado
     c.copy(BLACK).lerp(GOLD, z);
     (bg.uniforms.c.value as THREE.Color).copy(c); bg.uniforms.glow.value = z; bg.uniforms.at.value.set(0.5 - ox, 0.55 + oy); bg.uniforms.ratio.value = asp;
-    fog.color.copy(c); fog.near = mix(D0 * 2, D1 + 5, z); fog.far = mix(D0 * 4, D1 + 26, z);
+    fog.color.copy(c); fog.near = mix(D * 2, D1 + 5, z); fog.far = mix(D * 4, D1 + 26, z);
     flat.opacity = z; top.visible = z > 0.01;
     wires.opacity = 0.45 * cl(draw * 1.6) * (1 - z);
+
+    for (const { d: x, m, mat } of pinturas) { mat.opacity = 0.9 * cl(z * 3 - 2) * (1 - near) * cl((5.5 - Math.abs(x - d)) / 2); m.visible = mat.opacity > 0.01; }
 
     for (const it of items) {
       const o = it.i - at, ab = Math.abs(o);
       if (z > 0.35 && ab < 1.7) full(it);
       if (!it.g.visible) continue;
-      it.born = Math.min(1, it.born + (rev * len > pos[it.i] ? dt * 2.4 : 0) + (still || (first === false && z > 0.6) ? 1 : 0));
+      it.born = Math.min(1, it.born + (paso * len > pos[it.i] ? dt * 2.4 : 0) + (still || (first === false && z > 0.6) ? 1 : 0));
       const b = 1 - (1 - it.born) ** 3, hid = 1 - z * cl((ab - 2.1) / 0.5);
       // de cerca los vecinos se corren para dejarle aire al que se mira
       P(pos[it.i] + Math.sign(o) * Math.min(1, ab) * mix(tall ? 1.6 : 2, 2.8, near) * z, it.g.position);
@@ -173,6 +200,9 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
       const mine = it.i === cur ? 1 : 0;
       // una foto siempre mira de frente; un modelo se muestra de tres cuartos y se puede girar
       it.spin.rotation.y = !it.s.model ? az * z + (still ? 0 : (1 - b) * -1.6) : it.face * z - 0.5 + mine * z * (yaw + (still ? 0 : Math.sin(now * 0.5) * 0.22 * (1 - near))) + (still ? 0 : (1 - b) * -1.6) + (it.i === hover ? 0.5 : 0);
+      // al sumarlo al pedido, salta en su lugar
+      if (it.salto) { it.salto = it.salto + dt / 0.72; if (it.salto >= 1) it.salto = 0; }
+      it.spin.position.y = 3.4 * it.salto * (1 - it.salto); if (it.s.model) it.spin.rotation.y += ease(it.salto) * Math.PI * 2;
       t.copy(it.g.position).setY(it.h * 0.6).project(camera); xy[it.i].set(((t.x + 1) / 2) * w, ((1 - t.y) / 2) * h);
     }
 
@@ -186,7 +216,7 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
       else if (last) { t.z += W * 1.02; ax = '-50%'; } // la última, debajo
       else t.x += ((left ? -1 : 1) * W * 0.74) / Math.max(0.62, nx);
       t.project(camera);
-      el2.style.opacity = String(cl(1 - z * 4) * cl((rev * len - pos[j]) / 2)); el2.style.visibility = z > 0.25 ? 'hidden' : 'visible';
+      el2.style.opacity = String(cl(1 - z * 4) * cl((paso * len - pos[j]) / 2)); el2.style.visibility = z > 0.25 ? 'hidden' : 'visible';
       el2.style.transform = `translate(${(((t.x + 1) / 2) * w).toFixed(1)}px, ${(((1 - t.y) / 2) * h).toFixed(1)}px) translate(${ax}, -50%)`;
     }
   });
@@ -195,6 +225,10 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
     go(g: Goal, jump = false) { if (g.at !== goal.at) { vy = 0; if (g.item) { yaw = 0; tilt = 0; } } goal = g; if (jump) { zoom = g.zoom; at = g.at; near = g.item ? 1 : 0; draw = 1; } },
     paint(id: string, hex: string | null) { color = { id, hex }; const it = items.find((x) => x.s.id === id); if (it) for (const m of [it.low, it.high]) if (m) tint(m, it.s.model, hex); },
     nudge(d: number) { vy = d; },
-    dispose() { dead = true; geo.dispose(); st.dispose(); },
+    /** Abre la intro; si la persona la saltea, va más rápido. */
+    abrir(rapido = false) { vel = rapido ? 3.4 : Math.max(vel, 1); },
+    ancho: W / k,
+    salta(id: string) { const it = items.find((x) => x.s.id === id); if (it && !still) it.salto = it.salto || 0.001; },
+    dispose() { dead = true; for (const { m, mat } of pinturas) { m.geometry.dispose(); mat.map!.dispose(); mat.dispose(); } geo.dispose(); st.dispose(); },
   };
 }

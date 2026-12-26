@@ -1,10 +1,34 @@
 import { useState, type FormEvent } from 'react';
 import { api, DEMO } from '../data';
 import { wa } from '../lib/format';
+import { reduced, useVisto } from '../lib/hooks';
 import { href } from '../store/router';
 import { useShop } from '../store/shop';
 
-/** El cierre de todas las páginas: cómo se compra, preguntas, pedir algo y contacto. */
+/** Lleva al formulario para pedir algo que no está en el catálogo. */
+export function pedir() {
+  document.getElementById('pedir')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' });
+  setTimeout(() => document.getElementById('q-text')?.focus({ preventScroll: true }), reduced() ? 0 : 700);
+}
+
+const PASOS = [
+  ['Elegís', 'Recorré la línea o buscá en el catálogo, y sumá lo que te guste.'],
+  ['Nos dejás tus datos', 'Nombre y WhatsApp. En la web no se paga nada.'],
+  ['Lo cerramos por WhatsApp', 'Te confirmamos el stock, el envío y cómo pagar.'],
+];
+/** Cómo se compra: tres pasos parados sobre la línea, que se dibuja al llegar. */
+export function Pasos() {
+  const [ref, visto] = useVisto<HTMLElement>('0px 0px -24% 0px');
+  return (
+    <section ref={ref} className={'pasos' + (visto ? ' vio' : '')} aria-labelledby="pasos-t">
+      <h2 id="pasos-t" className="big">Cómo comprás</h2>
+      <ol>{PASOS.map(([t, d], i) => <li key={t} style={{ '--i': i } as object}><b aria-hidden="true">{i + 1}</b><h3>{t}</h3><p>{d}</p></li>)}</ol>
+      <a className="act" href={href('catalogo')}>Ver el catálogo</a>
+    </section>
+  );
+}
+
+/** El cierre de todas las páginas: pedir algo que no está, preguntas y contacto. */
 export default function End() {
   const { settings: s } = useShop().site!;
   const [f, setF] = useState({ text: '', name: '', contact: '' }), [st, setSt] = useState<'' | 'busy' | 'ok'>(''), [err, setErr] = useState('');
@@ -12,12 +36,15 @@ export default function End() {
   const inp = (k: 'text' | 'name' | 'contact', l: string) => <label htmlFor={'q-' + k}>{l}<input id={'q-' + k} required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>;
   return (
     <footer className="end">
-      <p className="big">Armás el pedido acá y lo cerramos por WhatsApp. En la web no se paga nada.</p>
-      <div className="asks">
-        {s.faq.map((q) => <details key={q.q} name="p"><summary>{q.q}</summary><p>{q.a}</p></details>)}
-        <details name="p" id="pedir"><summary>Pedir algo que no está en el catálogo</summary>
-          {st === 'ok' ? <p role="status">Recibimos tu consulta. Te respondemos al contacto que dejaste.</p> : <form onSubmit={send}>{inp('text', '¿Qué estás buscando?')}{inp('name', 'Tu nombre')}{inp('contact', 'WhatsApp o email')}{err && <p className="error" role="alert">{err}</p>}<button className="act" disabled={st === 'busy'}>{st === 'busy' ? 'Enviando…' : 'Enviar'}</button></form>}</details>
-      </div>
+      <section id="pedir">
+        <div><h2 className="big">¿No está lo que buscás?</h2><p>Contanos qué es y te decimos si lo podemos conseguir y a qué precio.</p>
+          {s.whatsapp && <a className="act hueco" href={wa(s.whatsapp, 'Hola, estoy buscando un producto que no vi en la web.')} target="_blank" rel="noopener">Escribir por WhatsApp</a>}</div>
+        {st === 'ok' ? <p className="big gracias" role="status">Recibimos tu consulta. Te respondemos al contacto que dejaste.</p>
+          : <form onSubmit={send}>{inp('text', '¿Qué estás buscando?')}{inp('name', 'Tu nombre')}{inp('contact', 'WhatsApp o email')}{err && <p className="error" role="alert">{err}</p>}<button className="act oro" disabled={st === 'busy'}>{st === 'busy' ? 'Enviando…' : 'Pedir que lo busquen'}</button></form>}
+      </section>
+      <section className="asks"><h2 className="big">Preguntas</h2>
+        <div>{s.faq.map((q) => <details key={q.q} name="p"><summary>{q.q}</summary><p>{q.a}</p></details>)}</div>
+      </section>
       <p className="last">
         <span>{s.storeName} {new Date().getFullYear()}</span>
         {s.whatsapp && <a href={wa(s.whatsapp, 'Hola')} target="_blank" rel="noopener">WhatsApp</a>}

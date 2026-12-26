@@ -5,6 +5,7 @@ import { useDialog } from '../lib/hooks';
 import { href } from '../store/router';
 import { clearCart, count, loadSite, setQty, show, useShop } from '../store/shop';
 import type { OrderItem } from '../types';
+import { Mark } from './Logo';
 import Photo from './Photo';
 
 export function Stepper({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
@@ -42,7 +43,7 @@ export default function Cart() {
       <div className="drawer" role="dialog" aria-modal="true" aria-label="Tu pedido" ref={ref} tabIndex={-1}>
         <header><h2>{step === 'done' ? 'Listo' : step === 'form' ? 'Tus datos' : 'Pedido'}</h2><button onClick={() => (step === 'form' ? setStep('list') : show(''))}>{step === 'form' ? 'Volver' : 'Cerrar'}</button></header>
         {step === 'done' && sent ? (
-          <div className="body"><p className="big">Recibimos tu pedido. Es el número {sent.number}.</p><p>Te escribimos para confirmar el stock, el envío y cómo pagar.</p>
+          <div className="body"><span className="traza"><Mark size={96} /></span><p className="big">Recibimos tu pedido. Es el número {sent.number}.</p><p>Te escribimos para confirmar el stock, el envío y cómo pagar.</p>
             {site.settings.whatsapp ? <a className="act" href={wa(site.settings.whatsapp, sent.text)} target="_blank" rel="noopener">Mandarlo por WhatsApp</a> : <button className="act" onClick={() => show('')}>Seguir mirando</button>}</div>
         ) : !lines.length ? (
           <div className="body"><p className="big">Todavía no sumaste nada.</p><a className="act" href={href('catalogo')} onClick={() => show('')}>Ver el catálogo</a></div>

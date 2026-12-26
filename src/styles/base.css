@@ -58,7 +58,39 @@ input[type='checkbox']:checked::before { content: ''; width: 11px; height: 6px; 
 .toast { position: fixed; z-index: 90; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translate(-50%, 24px); background: var(--ivory); color: var(--ink); font-weight: 600; padding: 13px 20px; border-radius: 3px; opacity: 0; visibility: hidden; transition: 0.28s var(--out); white-space: nowrap; pointer-events: none; }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 
+/* ---------- intro: el logo se traza y coincide con la escena 3D vista desde arriba ---------- */
+#intro { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: 80; display: none; cursor: pointer; }
+[data-intro] #intro { display: block; }
+[data-intro='abre'] #intro { pointer-events: none; }
+#intro svg { position: absolute; left: 50%; top: 44%; width: min(62vw, 37vh); width: min(62vw, 37lvh); aspect-ratio: 1; transform: translate(-50%, -50%); overflow: visible; fill: none; stroke: var(--gold); }
+#intro svg > * { stroke-width: 0.4; stroke-dasharray: 1; stroke-dashoffset: 1; animation: traza 1s cubic-bezier(0.6, 0, 0.2, 1) forwards; }
+#intro svg > :nth-child(2) { animation-delay: 0.12s; } #intro svg > :nth-child(3) { animation-delay: 0.3s; } #intro svg > :nth-child(4) { animation-delay: 0.38s; } #intro svg > :nth-child(5) { animation-delay: 0.46s; }
+#intro svg > .s { stroke-width: var(--trazo, 5.4); stroke-linecap: round; opacity: 0; animation: traza 1s cubic-bezier(0.65, 0, 0.2, 1) 0.55s forwards, ver 0.01s 0.56s forwards; transition: stroke-width 0.3s; }
+/* si la carga tarda, un brillo recorre la S */
+#intro svg > .b { stroke: #f6e3a4; stroke-width: 1.4; stroke-linecap: round; opacity: 0; stroke-dasharray: 0.12 2; stroke-dashoffset: 0.1; animation: ver 0.01s 1.7s forwards, brillo 1.5s ease-in-out 1.7s infinite; }
+@keyframes traza { to { stroke-dashoffset: 0; } } @keyframes ver { to { opacity: 1; } } @keyframes brillo { to { stroke-dashoffset: -1.02; } }
+#intro p { position: absolute; left: 50%; top: calc(44% + min(31vw, 18.5vh) + 26px); margin-left: calc(-2.24em - 0.045em); font: 400 clamp(32px, 9vw, 46px)/1 Marcellus, serif; letter-spacing: 0.09em; color: var(--gold); transform-origin: 0 0; white-space: nowrap; }
+#intro p span { display: inline-block; clip-path: inset(0 0 100% 0); animation: letra 0.6s var(--out) forwards; } #intro p span:nth-child(1) { animation-delay: 0.95s; } #intro p span:nth-child(2) { animation-delay: 1.02s; } #intro p span:nth-child(3) { animation-delay: 1.09s; } #intro p span:nth-child(4) { animation-delay: 1.16s; } #intro p span:nth-child(5) { animation-delay: 1.23s; } #intro p span:nth-child(6) { animation-delay: 1.3s; }
+@keyframes letra { from { transform: translateY(-40%); } to { clip-path: inset(-10% 0 -10% 0); transform: none; } }
+[data-intro='abre'] #intro svg { opacity: 0; transition: opacity 0.45s; }
+[data-intro] .top nav, [data-intro] .top .mark, [data-intro] .far > * { opacity: 0; } [data-intro] .top .logo span { opacity: 0; } [data-intro] .wait { opacity: 0; }
+[data-intro='abre'] .top nav, [data-intro='abre'] .top .mark { opacity: 1; transition: opacity 0.6s 0.9s; }
+[data-intro='abre'] .far > * { opacity: 1; } [data-intro='abre'] .far { --d: 1.25s; }
+[data-intro='dibujo'] .line canvas { transition: opacity 0.3s; }
+[data-intro='dibujo'] .w > span { animation: none; transform: translateY(112%); } html[data-intro='dibujo'] .far > * { animation: none; }
+
+/* títulos: cada palabra sale de atrás de la línea */
+.w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.04em 0.04em 0.16em; margin: -0.04em -0.04em -0.16em; }
+.w > span { display: inline-block; animation: sale 0.72s var(--out) backwards; animation-delay: calc(var(--d, 0s) + var(--i) * 42ms); }
+@keyframes sale { from { transform: translateY(118%); } }
+
 /* la foto de la tarjeta viaja hasta la ficha */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.24s; }
+/* de la portada al catálogo la línea se traza y se abre hasta llenar la pantalla; al volver, se cierra */
+[data-vt='abre']::view-transition-old(root), [data-vt='cierra']::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+[data-vt='abre']::view-transition-new(root) { mix-blend-mode: normal; animation: linea 0.78s cubic-bezier(0.7, 0, 0.18, 1); }
+[data-vt='cierra']::view-transition-old(root) { mix-blend-mode: normal; z-index: 2; animation: linea 0.7s cubic-bezier(0.7, 0, 0.18, 1) reverse forwards; }
+@keyframes linea { from { clip-path: inset(50% 100% calc(50% - 4px) 0); } 38% { clip-path: inset(50% 0 calc(50% - 4px) 0); } to { clip-path: inset(0); } }
+[data-vt='orden'] .stand { view-transition-name: var(--vt); } [data-vt='orden']::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); }
 ::view-transition-group(foto) { animation-duration: 0.46s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -7,9 +7,36 @@
     <meta name="claude:search" content="Tienda online de SEVARA donde todos los productos están parados en orden sobre una sola línea dorada con la forma de la S del logo. Se recorre bajando, cada producto se gira en 3D, hay catálogo por estantes, pedido por WhatsApp y panel de administración con métricas. Negro y dorado, minimalista. Catálogo web, e-commerce, tienda 3D." />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Tecnología, hogar, moda, belleza, deportes y herramientas. Armá tu pedido y lo cerramos por WhatsApp." />
+    <!-- web -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icono-180.png" />
+    <meta property="og:site_name" content="SEVARA" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SEVARA" />
+    <meta property="og:description" content="Todo lo que tenemos, en una sola línea. Armá tu pedido y lo cerramos por WhatsApp." />
+    <meta property="og:url" content="https://sevaraintlshop.vercel.app/" />
+    <meta property="og:image" content="https://sevaraintlshop.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- /web -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 116 116' fill='none' stroke='%23c9a043' stroke-width='5'%3E%3Crect x='-8' y='-8' width='116' height='116' fill='%23000' stroke='none'/%3E%3Ccircle cx='50' cy='50' r='44'/%3E%3Cpath d='M66 22C40 14 30 34 50 46s10 38-18 32' stroke-width='8'/%3E%3C/svg%3E" />
   </head>
   <body>
+    <script>
+      // Intro: una vez por visita, solo al entrar por la portada y si la persona no pidió menos movimiento
+      (function () {
+        var d = document.documentElement, r = '%MODE%' === 'demo' ? location.hash.slice(1) : location.pathname.slice(1), v;
+        try { v = sessionStorage.getItem('sevara_intro'); } catch (e) { /* sin almacenamiento */ }
+        if ((r && r !== 'inicio') || v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        d.dataset.intro = 'dibujo';
+        setTimeout(function () { if (d.dataset.intro === 'dibujo') delete d.dataset.intro; }, 12000);
+      })();
+    </script>
+    <div id="intro" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="1" /><ellipse cx="50" cy="50" rx="22" ry="46" pathLength="1" /><path d="M4 50h92" pathLength="1" /><path d="M12 28q38 12 76 0" pathLength="1" /><path d="M12 72q38-12 76 0" pathLength="1" /><path class="s" d="M66 22C40 14 30 34 50 46s10 38-18 32" pathLength="1" /><path class="b" d="M66 22C40 14 30 34 50 46s10 38-18 32" pathLength="1" /></svg>
+      <p><span>S</span><span>E</span><span>V</span><span>A</span><span>R</span><span>A</span></p>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

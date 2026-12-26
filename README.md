@@ -46,4 +46,8 @@ Sin Supabase configurado los datos se guardan en `server/data/` y las fotos en `
 - Las visitas son contadores por hora. No se guardan datos personales ni se usan cookies.
 - Las fotos con fondo transparente (PNG o WebP) se recortan solas y quedan paradas sobre la línea. Conviene usar siempre ese tipo de foto.
 - Un producto sin modelo `.glb` también entra en la línea: se ve su foto parada, como una figura.
+- La intro se ve una vez por visita y solo al entrar por la portada. Se saltea con un toque, y no aparece si la persona pidió menos movimiento en su equipo. Está en `index.html`, `src/lib/intro.ts` y `src/styles/base.css`.
+- Al compartir el enlace de un producto por WhatsApp o redes se ve su foto, su nombre y su precio (lo arma `server/app.js`). La imagen de la portada es `public/og.jpg`.
+- Si pasás a un dominio propio, cambiá la dirección en `index.html` y en `public/robots.txt`, y cargá `SITE_URL` en Vercel.
+- El resumen del panel avisa qué falta para vender: el WhatsApp y los productos ocultos sin precio, stock o foto.
 - En la línea entran hasta 24 productos. Si hay más, se muestran los destacados; el catálogo los tiene a todos.

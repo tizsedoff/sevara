@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { createLine, Goal, Stop } from '../three/line';
 import { money } from '../lib/format';
+import { conIntro, terminar, abrir } from '../lib/intro';
 import { href, go } from '../store/router';
 import type { Category, Product } from '../types';
 
@@ -12,6 +13,7 @@ export const line = {
   go(g: Goal, from?: Goal) { goal = g; if (from) scene?.go(from, true); scene?.go(g); },
   paint: (id: string, hex: string | null) => scene?.paint(id, hex),
   nudge: (d: number) => scene?.nudge(d),
+  salta: (id: string) => scene?.salta(id),
 };
 
 export default function Line({ items, cats, shown }: { items: Product[]; cats: Category[]; shown: boolean }) {
@@ -22,9 +24,16 @@ export default function Line({ items, cats, shown }: { items: Product[]; cats: C
     const stops: Stop[] = items.map((p) => ({ id: p.id, model: p.model, photo: p.images[0] || '', cat: p.category }));
     import('../three/line').then((m) => {
       if (off || !canvas.current) return;
-      try { scene = m.createLine(canvas.current, stops, labels.current, { ready: () => setReady(true), hover: setHover, pick: (i) => go(href('producto', items[i].id)) }); scene.go(goal); }
-      catch { setFail(true); }
-    });
+      try {
+        const intro = conIntro();
+        scene = m.createLine(canvas.current, stops, labels.current, {
+          ready: () => { setReady(true); if (intro) abrir(scene!.abrir); },
+          hover: setHover, pick: (i) => go(href('producto', items[i].id)), abierta: terminar,
+        }, intro);
+        if (intro) document.documentElement.style.setProperty('--trazo', String(scene.ancho));
+        scene.go(goal);
+      } catch { terminar(); setFail(true); }
+    }).catch(() => { if (!off) { terminar(); setFail(true); } });
     return () => { off = true; scene?.dispose(); scene = null; };
   }, [items.map((p) => p.id + p.model).join()]);
   const p = items[hover];

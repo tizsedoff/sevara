@@ -6,6 +6,7 @@ import { Mark } from './components/Logo';
 import Catalog from './pages/Catalog';
 import Home from './pages/Home';
 import ProductPage from './pages/ProductPage';
+import { terminar } from './lib/intro';
 import { onLine } from './lib/order';
 import { useRoute } from './store/router';
 import { loadSite, track, useShop } from './store/shop';
@@ -26,6 +27,7 @@ export default function App() {
   const { site, error, toast } = useShop();
   const { page } = useRoute();
   useEffect(() => { loadSite(); }, []);
+  useEffect(() => { if (error) terminar(); }, [error]);
   useEffect(() => { if (page !== 'admin') track('visita'); }, [page]);
   // la vista general va sobre negro; todo lo demás, sobre dorado
   useEffect(() => { if (page) document.documentElement.dataset.ground = page === 'admin' ? '' : 'gold'; }, [page]);

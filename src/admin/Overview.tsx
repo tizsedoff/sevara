@@ -26,6 +26,24 @@ function Num({ v, fmt }: { v: number; fmt: (n: number) => string }) {
   return <>{fmt(n)}</>;
 }
 
+/** Lo que falta para que la tienda pueda vender. Desaparece cuando está todo. */
+function Pendientes({ d }: { d: Panel }) {
+  const falta = (p: Panel['products'][0]) => [!p.price && 'precio', !p.stock && 'stock', !p.images.length && 'foto'].filter(Boolean) as string[];
+  const lista = (x: string[]) => (x.length > 1 ? x.slice(0, -1).join(', ') + ' y ' + x[x.length - 1] : x[0]);
+  const ocultos = d.products.filter((p) => !p.active), listos = ocultos.filter((p) => !falta(p).length), faltan = ocultos.filter((p) => falta(p).length);
+  if (!d.products.length || (d.settings.whatsapp && !ocultos.length)) return null;
+  return (
+    <section className="falta" aria-labelledby="h-falta">
+      <h2 id="h-falta">{d.products.length === ocultos.length ? 'Para abrir la tienda' : 'Te queda pendiente'}</h2>
+      <ul>
+        {!d.settings.whatsapp && <li><span><b>Cargar tu WhatsApp</b><small>Sin número, los pedidos llegan al panel pero nadie te puede escribir desde la web.</small></span><a className="b dark" href={href('admin', 'ajustes')}>Cargarlo</a></li>}
+        {faltan.slice(0, 6).map((p) => <li key={p.id}><span><b>{p.name}</b><small>Oculto: le falta {lista(falta(p))}.</small></span><a className="b" href={href('admin', 'productos_' + p.id)}>Completar</a></li>)}
+        {listos.slice(0, 6).map((p) => <li key={p.id}><span><b>{p.name}</b><small>Tiene todo, pero sigue oculto.</small></span><a className="b" href={href('admin', 'productos_' + p.id)}>Revisar y mostrar</a></li>)}
+      </ul>
+    </section>
+  );
+}
+
 export default function Overview({ d }: { d: Panel }) {
   const [days, setDays] = useState(30), [m, setM] = useState<Metrics | null>(null), [k, setK] = useState<Serie>('ventas'), [err, setErr] = useState('');
   useEffect(() => { let on = true; api.metrics(days).then((x) => on && (setM(x), setErr(''))).catch((e) => on && setErr(e.message)); return () => { on = false; }; }, [days, d]);
@@ -43,6 +61,7 @@ export default function Overview({ d }: { d: Panel }) {
         <div className="seg" role="group" aria-label="Período">{[7, 30, 90].map((n) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n} días</button>)}</div>
       </header>
       {!d.products.length && <div className="first"><p>Todavía no hay productos cargados.</p><div className="acts"><a className="b dark" href={href('admin', 'productos_nuevo')}>Cargar el primero</a><button className="b" onClick={() => run(() => api.samples(), 'Productos de ejemplo cargados', true)}>Usar los de ejemplo</button></div></div>}
+      <Pendientes d={d} />
       <div className="g">
         <section className="box s8 kchart" aria-label="Evolución">
           <div className="kpis">

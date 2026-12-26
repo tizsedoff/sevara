@@ -40,10 +40,18 @@ function apply(restore: boolean) {
     if (!stay) scrollTo(0, restore ? positions.get(here()) || 0 : 0);
   };
   const mismaEscena = from[0] !== 'c' && from[0] !== 'a' && next.page !== 'catalogo'; // entre la línea y la ficha se mueve la cámara, sin fundido
-  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
-  if (doc.startViewTransition && !reduced() && next.page !== 'admin' && !mismaEscena && document.visibilityState === 'visible') doc.startViewTransition(change);
-  else change();
+  if (next.page === 'admin' || mismaEscena) return change();
+  // entre la portada negra y el catálogo dorado, la línea se abre o se cierra; dentro del catálogo, los productos se acomodan
+  transicion(change, !route.page ? 'abre' : !next.page ? 'cierra' : next.page === route.page ? 'orden' : '');
 }
+function transicion(change: () => void, tipo: string) {
+  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }, raiz = document.documentElement;
+  if (!doc.startViewTransition || reduced() || document.visibilityState !== 'visible') return change();
+  raiz.dataset.vt = tipo;
+  doc.startViewTransition(change).finished.catch(() => null).then(() => { if (raiz.dataset.vt === tipo) delete raiz.dataset.vt; });
+}
+/** Cambios de orden o de vista dentro de una misma página: cada producto se mueve a su lugar nuevo. */
+export const reordenar = (f: () => void) => transicion(() => flushSync(f), 'orden');
 history.scrollRestoration = 'manual';
 addEventListener('popstate', () => { const h = location.href; apply(h !== pending); pending = ''; });
 
