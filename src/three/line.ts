@@ -213,7 +213,8 @@ export function createLine(canvas: HTMLCanvasElement, stops: Stop[], labels: Rec
       const m = (pos[i] + pos[j]) / 2, nx = Math.abs(Math.sin(side(m))), last = j === N - 1 && i > 0;
       const left = P(m, t).x < mid.x; let ax = left ? '-100%' : '0';
       if (i === 0) { P(0, t); if (tall) { t.z += W; ax = '-50%'; } else { t.x += W * 0.7; ax = '0'; } } // la primera, junto a la punta
-      else if (last) { t.z += W * 1.02; ax = '-50%'; } // la última, debajo
+      else if (last && tall) { t.z += W * 1.02; ax = '-50%'; } // la última, debajo en el celular
+      else if (last) { let alto = 0; for (let x = i; x <= j; x++) alto = Math.max(alto, items[x].h * items[x].far * 1.14); t.y = alto + 3.3; ax = '-50%'; } // y arriba de sus productos en pantallas anchas
       else t.x += ((left ? -1 : 1) * W * 0.74) / Math.max(0.62, nx);
       t.project(camera);
       el2.style.opacity = String(cl(1 - z * 4) * cl((paso * len - pos[j]) / 2)); el2.style.visibility = z > 0.25 ? 'hidden' : 'visible';
