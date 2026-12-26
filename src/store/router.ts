@@ -47,10 +47,11 @@ function apply(restore: boolean) {
   transicion(change, !route.page ? (negro ? 'abre' : '') : !next.page ? (negro ? 'cierra' : '') : next.page === 'producto' ? 'foto' : next.page === route.page ? 'orden' : '');
 }
 function transicion(change: () => void, tipo: string) {
-  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }, raiz = document.documentElement;
+  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void>; ready: Promise<void> } }, raiz = document.documentElement;
   if (!doc.startViewTransition || reduced() || document.visibilityState !== 'visible') return change();
   raiz.dataset.vt = tipo;
-  doc.startViewTransition(change).finished.catch(() => null).then(() => { if (raiz.dataset.vt === tipo) delete raiz.dataset.vt; });
+  const t = doc.startViewTransition(change); t.ready.catch(() => null); // si se navega de nuevo antes de que termine, el navegador la corta y avisa
+  t.finished.catch(() => null).then(() => { if (raiz.dataset.vt === tipo) delete raiz.dataset.vt; });
 }
 /** Cambios de orden o de vista dentro de una misma página: cada producto se mueve a su lugar nuevo. */
 export const reordenar = (f: () => void) => transicion(() => flushSync(f), 'orden');
